@@ -194,7 +194,7 @@ hiding a link is never the protection.
   admin afterwards. **Done when:** all seven lines in PROGRESS say fixed, or
   name the follow-up task.
 
-- [ ] **T10 CHECKPOINT B (final).** Checkpoint procedure plus PLAN.md's
+- [x] **T10 CHECKPOINT B (final).** Checkpoint procedure plus PLAN.md's
   extra step. PR title: "Portals: sign-in lands in the portal, course views
   stay in Canvas, clearer switch, feedback inbox out of Canvas". Body: what
   changed for super users, department admins and teachers, and Nathan's

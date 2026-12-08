@@ -91,3 +91,10 @@ pass, newest at the bottom:
   6. **Superuser portal click did nothing: fixed.** Admin portal ↔ Superuser portal took about 1 s locally, and the current one is marked `aria-current`. Skeletons cover slow loads (T02c).
   7. **Idle crash: fixed locally.** Left `/superuser` idle for 45 s, then Logs and Back: both rendered, with no console errors. Production proof needs T10's deploy and its error-log read.
 - Department admin: there's no dev sign-in for sample admins, so I temporarily added `sample.priya.shah@example.edu` (admin of Sample: Economics) to the local `staff_allowlist` and deleted the row afterwards (1 row, local only). She lands on her department with no portal switch and the Feedback tab. `/superuser` gives 404 and `/admin/all` gives the in-shell "There's no page here". Sign out → `/sign-in`. Checked at both widths.
+
+## 2026-12-08 09:19 UTC · T10 CHECKPOINT B (final) · done
+- Lint, typecheck and 966 tests green locally (Node 22). No migrations since checkpoint A, so `migrate-prod.sh` wasn't run.
+- PR #249, "Portals: sign-in lands in the portal, course views stay in Canvas, clearer switch, feedback inbox out of Canvas", was opened with auto-merge. `ci-ok` passed and it merged as `25f2725` in about 6.5 minutes. The body covers changes for super users, department admins and teachers, and gives the status of all seven problems.
+- The production deployment for `25f2725` reached READY in about 1 minute. PLAN's extra step: about a minute later, `vercel inspect dalaa-v1.vercel.app` showed `url` = the new deployment (`dalaa-v1-97gfnfhrh…`, `dpl_EKBKSb7fJdVDzyvj8KZm3m1RkiJS`).
+- Smoke test: `/api/health` returned `{"ok":true,"db":"up"}` and `/api/lti/jwks` returned one RSA key. Signed out: `/` 200 in 0.66 s, `/superuser` 0.44 s, `/admin/all` 0.32 s, `/sign-in` 0.26 s. `vercel logs --since 15m --level error`: no logs found.
+- Nathan, still open: T02b-prod (production query times for the T02b pages, blocked on a permission), and a look at Help inside real Canvas as natetest (problem 1 was checked locally in an iframe and in tests).
