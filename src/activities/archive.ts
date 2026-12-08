@@ -7,7 +7,8 @@
  *
  * The copy is each table's rows as `to_jsonb(row)`; a restore re-inserts them
  * with `jsonb_populate_recordset`, so columns added later just come back
- * empty. No table here has generated or identity columns.
+ * empty. `result_changes.id` is an identity column "by default", so its
+ * saved ids go back as they were.
  */
 
 import { can } from "@/auth/access";
@@ -29,6 +30,7 @@ export const ARCHIVED_TABLES: readonly { table: string; rows: string }[] = [
   { table: "chat_touchpoints", rows: "select t.* from chat_touchpoints t join attempts a on a.id = t.attempt_id where a.activity_id = $1" },
   { table: "chat_positions", rows: "select p.* from chat_positions p join attempts a on a.id = p.attempt_id where a.activity_id = $1" },
   { table: "results", rows: "select r.* from results r join attempts a on a.id = r.attempt_id where a.activity_id = $1" },
+  { table: "result_changes", rows: "select c.* from result_changes c join attempts a on a.id = c.attempt_id where a.activity_id = $1" },
   { table: "disputes", rows: "select d.* from disputes d join attempts a on a.id = d.attempt_id where a.activity_id = $1" },
   { table: "grade_pushes", rows: "select * from grade_pushes where activity_id = $1" },
   { table: "grade_push_lines", rows: "select l.* from grade_push_lines l join grade_pushes p on p.id = l.push_id where p.activity_id = $1" },
