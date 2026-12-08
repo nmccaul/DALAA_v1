@@ -137,7 +137,7 @@ hiding a link is never the protection.
 
 ## C. What belongs where
 
-- [ ] **T07 Two portals, plainly.** Replace the text links between portals
+- [x] **T07 Two portals, plainly.** Replace the text links between portals
   with a clear two-part switch in the top bar for super users: `Admin portal
   | Superuser portal`, with the current one highlighted (`aria-current`).
   Department admins see neither (they only have the admin portal). Each
