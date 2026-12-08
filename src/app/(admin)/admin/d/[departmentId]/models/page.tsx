@@ -31,10 +31,11 @@ export default async function DepartmentModels({ params, searchParams }: PagePro
   const sp = await searchParams;
   const dept = await departmentFor(actor, departmentId);
   const month = lastDays(30);
-  const [chatModels, graderModels, defaults, spend] = await Promise.all([
-    pickableModels(db(), "chat"),
-    pickableModels(db(), "grader"),
-    currentDefaultModels(db()),
+  // The defaults first, so the rest is five queries at once, not nine (the pool has five).
+  const defaults = await currentDefaultModels(db());
+  const [chatModels, graderModels, spend] = await Promise.all([
+    pickableModels(db(), "chat", defaults),
+    pickableModels(db(), "grader", defaults),
     spendSummary(db(), { departmentId: dept.id }, month.from, month.to),
   ]);
   const dictation = dictationModelId();

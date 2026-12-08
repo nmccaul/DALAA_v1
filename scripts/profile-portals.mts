@@ -1,5 +1,5 @@
 /**
- * Times every query the portal pages run (ralph/PLAN.md, T02), read-only.
+ * Times every query the portal pages run (ralph/PLAN.md, T02a-b), read-only.
  *   npm run profile-portals            against the local database
  *   npm run profile-portals -- --prod  against production
  * Everything runs in one `begin transaction read only` that is rolled back.
@@ -17,16 +17,20 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import postgres from "postgres";
 import { weekWindow } from "../src/ai/billing";
-import { latencyByModel } from "../src/ai/logs";
+import { latencyByModel, loggedModels, recentCalls } from "../src/ai/logs";
 import { listModels } from "../src/ai/model-list";
+import { currentDefaultModels } from "../src/ai/models";
 import { lastDays, periodWindow, readPeriod, spendSummary } from "../src/ai/usage";
 import { dailyAlertUsd, listTeachers } from "../src/admin/accounts";
+import { listSuperAdmins } from "../src/admin/team";
 import { wrap } from "../src/db/client";
 import type { Actor } from "../src/db/scope";
 import type { Db } from "../src/db/types";
 import { databaseUrl } from "../src/db/url";
-import { departmentBudgets } from "../src/departments/budget";
+import { departmentChoices, listAdmins } from "../src/departments/admins";
+import { departmentBudgets, departmentChanges } from "../src/departments/budget";
 import { getDepartment, listDepartments } from "../src/departments/departments";
+import { pickableModels } from "../src/departments/models";
 import { sampleCounts } from "../src/departments/samples";
 import { listReports } from "../src/feedback/store";
 
@@ -133,14 +137,48 @@ async function main() {
         await sampleCounts(db);
         await listModels(db);
       });
+      await time("/superuser/logs", async (db) => {
+        await recentCalls(db, {});
+        await recentCalls(db, { failedOnly: true });
+        await loggedModels(db);
+        await listDepartments(db, actor);
+      });
+      await time("/superuser/people", async (db) => {
+        await listSuperAdmins(db, actor);
+        await listAdmins(db, actor);
+        await departmentChoices(db, actor);
+      });
+      await time("/superuser/feedback", async (db) => {
+        await listReports(db, actor);
+      });
       if (departmentId) {
         const id = departmentId;
-        await time("/admin/d/[id]", async (db) => {
-          await listDepartments(db, actor); // the admin layout's switcher
-          await getDepartment(db, actor, id); // the department layout
+        // Every department page: the admin layout's switcher, then the department once (layout and page share it).
+        const shell = async (db: Db) => {
+          await listDepartments(db, actor);
           await getDepartment(db, actor, id);
+        };
+        await time("/admin/d/[id]", async (db) => {
+          await shell(db);
           await departmentBudgets(db, [id]);
         });
+        await time("/admin/d/[id]/budget", async (db) => {
+          await shell(db);
+          await departmentBudgets(db, [id]);
+        });
+        await time("/admin/d/[id]/models", async (db) => {
+          await shell(db);
+          const month = lastDays(30, now);
+          const defaults = await currentDefaultModels(db);
+          await pickableModels(db, "chat", defaults);
+          await pickableModels(db, "grader", defaults);
+          await spendSummary(db, { departmentId: id }, month.from, month.to);
+        });
+        await time("/admin/d/[id]/changes", async (db) => {
+          await shell(db);
+          await departmentChanges(db, actor, id);
+        });
+        await time("/admin/d/[id]/teachers and /admins", shell);
       }
       throw ROLLBACK;
     }).catch((e: unknown) => {

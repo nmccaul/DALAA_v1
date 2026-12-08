@@ -21,20 +21,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type DepartmentModels = { chat: string | null; grader: string | null };
 
-/** The models a department admin may pick for `purpose`: the ones turned on, by name, each with its warning. */
-export async function pickableModels(db: Db, purpose: Purpose): Promise<PickableModel[]> {
-  const [rows, defaults] = await Promise.all([
+/**
+ * The models a department admin may pick for `purpose`: the ones turned on, by name, each with its warning.
+ * Pass DALAA's current defaults when the caller already has them: a page that lists both purposes then
+ * looks them up once, not once per list (two queries each).
+ */
+export async function pickableModels(db: Db, purpose: Purpose, defaults?: { chat: string; grader: string }): Promise<PickableModel[]> {
+  const dfltId = (defaults ?? (await currentDefaultModels(db)))[purpose];
+  const [rows, [dflt]] = await Promise.all([
     db.query<Omit<PickableModel, "warning">>(
       `select model_id, name, in_per_m::text, out_per_m::text, caution from ai_models
         where purpose = $1 and enabled order by lower(name)`,
       [purpose],
     ),
-    currentDefaultModels(db),
+    db.query<Priced & { model_id: string }>(
+      "select model_id, in_per_m::text, out_per_m::text from ai_models where purpose = $1 and model_id = $2",
+      [purpose, dfltId],
+    ),
   ]);
-  const [dflt] = await db.query<Priced & { model_id: string }>(
-    "select model_id, in_per_m::text, out_per_m::text from ai_models where purpose = $1 and model_id = $2",
-    [purpose, defaults[purpose]],
-  );
   return rows.map((m) => ({ ...m, warning: pickWarning(m, dflt ?? null) }));
 }
 
