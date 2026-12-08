@@ -93,6 +93,7 @@ describe("superuserNav", () => {
     expect(hrefs(groups)).toEqual([
       "/superuser",
       "/superuser/logs",
+      "/superuser/deleted",
       "/superuser/feedback",
       "/superuser/models",
       "/superuser/departments",

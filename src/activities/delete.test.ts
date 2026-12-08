@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
+import { listDeletedActivities, RestoreRefused, restoreActivity } from "./archive";
 import { deleteActivity, deleteFacts, deleteImpact } from "./delete";
 import { setActivityMaterials } from "./materials";
 
@@ -76,6 +77,45 @@ describe("deleteActivity", () => {
     expect(await count("select count(*)::int as n from results where attempt_id = $1", [attempt])).toBe(0);
   });
 
+  it("keeps a full copy, and the DALAA team can restore it exactly as it was (D-058)", async () => {
+    const student = await actor("student");
+    const root: Actor = { ...(await actor("root")), isAdmin: true };
+    const [{ id: attempt }] = await db.query<{ id: string }>(
+      `insert into attempts (activity_id, user_id, status, ended_by, completed_at)
+       values ($1, $2, 'completed', 'student', now()) returning id`,
+      [activity, student.userId],
+    );
+    await db.query(
+      `insert into results (attempt_id, status, score, max_score, criteria, touchpoints, feedback, graded_at)
+       values ($1, 'graded', 8, 10, '[{"label":"Reasoning","score":8,"max":10}]', '[]', 'Solid reasoning.', now())`,
+      [attempt],
+    );
+    await db.query("insert into chat_turns (attempt_id, client_key, message, reply, status, replied_at) values ($1, $2, 'Hi', 'Hello', 'done', now())", [attempt, randomUUID()]);
+    const before = await db.query("select * from results where attempt_id = $1", [attempt]);
+
+    expect(await deleteActivity(db, prof, activity, true)).toEqual({ ok: true, courseId: course });
+    expect(await activityExists()).toBe(0);
+    const [deleted] = await listDeletedActivities(db, root);
+    expect(deleted).toMatchObject({ activityId: activity, title: "Harbor Bikes", attempts: 1, deletedBy: "prof", restoredAt: null });
+    expect(await listDeletedActivities(db, prof)).toEqual([]);
+
+    await expect(restoreActivity(db, prof, deleted.id)).rejects.toBeInstanceOf(RestoreRefused);
+    expect(await restoreActivity(db, root, deleted.id)).toEqual({ courseId: course, activityId: activity });
+    expect(await activityExists()).toBe(1);
+    expect(await db.query("select * from results where attempt_id = $1", [attempt])).toEqual(before);
+    expect(await count("select count(*)::int as n from chat_turns where attempt_id = $1", [attempt])).toBe(1);
+    expect(await count("select count(*)::int as n from activity_materials where activity_id = $1", [activity])).toBe(1);
+    await expect(restoreActivity(db, root, deleted.id)).rejects.toThrow("already been restored");
+
+    // Deleted again, with a material gone meanwhile: refused whole, nothing half-restored.
+    await deleteActivity(db, prof, activity, true);
+    const [again] = await listDeletedActivities(db, root);
+    await db.query("delete from course_content where id = $1", [reading]);
+    await expect(restoreActivity(db, root, again.id)).rejects.toThrow(/was deleted since/);
+    expect(await activityExists()).toBe(0);
+    expect(await count("select count(*)::int as n from attempts where id = $1", [attempt])).toBe(0);
+  });
+
   it("refuses someone who doesn't teach the course, and a second delete", async () => {
     expect(await deleteActivity(db, other, activity, true)).toMatchObject({ ok: false });
     expect(await activityExists()).toBe(1);
@@ -88,7 +128,7 @@ describe("deleteFacts", () => {
   it("says nothing changes in Canvas and nobody started, for a fresh draft", () => {
     expect(deleteFacts({ assigned: false, started: 0, submitted: 0 })).toEqual({
       facts: [
-        "It's deleted for good.",
+        "It's deleted. If that was a mistake, the DALAA team can bring it back.",
         "No students have started it.",
         "It isn't in Canvas, so nothing changes there.",
         "Its materials stay in Materials.",
@@ -102,14 +142,14 @@ describe("deleteFacts", () => {
     expect(facts).toContain("3 students started it, and 2 finished. Their chats and grades in DALAA are deleted with it.");
     expect(facts.join(" ")).toMatch(/DALAA doesn't delete the Canvas assignment: delete it in Canvas too/);
     expect(facts.join(" ")).toMatch(/Grades already sent to Canvas stay there/);
-    expect(mustTick).toBe("Also delete 3 students' chats and grades. This can't be undone.");
+    expect(mustTick).toBe("Also delete 3 students' chats and grades. Only the DALAA team can undo this.");
   });
 
   it("words one student, and everyone finished", () => {
     expect(deleteFacts({ assigned: false, started: 1, submitted: 0 }).facts[1]).toBe(
       "1 student started it. Their chats and grades in DALAA are deleted with it.",
     );
-    expect(deleteFacts({ assigned: false, started: 1, submitted: 1 }).mustTick).toBe("Also delete 1 student's chats and grades. This can't be undone.");
+    expect(deleteFacts({ assigned: false, started: 1, submitted: 1 }).mustTick).toBe("Also delete 1 student's chats and grades. Only the DALAA team can undo this.");
     expect(deleteFacts({ assigned: false, started: 2, submitted: 2 }).facts[1]).toMatch(/^2 students started it, and all finished\./);
   });
 });
