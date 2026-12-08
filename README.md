@@ -114,18 +114,23 @@ migration, apply it to both: `scripts/migrate-prod.sh` and
 `scripts/migrate-staging.sh`.
 
 **Backups:** `.github/workflows/backup.yml` dumps production every night,
-encrypts it and keeps 30 days in the private Vercel Blob store
-`dalaa-backups` (setup: `scripts/setup-backup-secrets.sh`). Supabase's own
-backups need its Pro plan (see ROADMAP → Data safety follow-ups).
+checks it restores into a throwaway Postgres, encrypts it to the public key
+in `.github/backup-public-key.asc`, and keeps 30 days in the private Vercel
+Blob store `dalaa-backups` (setup: `scripts/setup-backup-secrets.sh`). Only
+the matching private key can decrypt a backup: it's in Nathan's macOS
+Keychain as "DALAA backup private key" (keep a copy in a password manager).
+Supabase's own backups need its Pro plan (ROADMAP → Data safety follow-ups).
 
 **Restoring the database** from a nightly copy:
-1. `vercel -Q ~/.vercel-dalaa env pull /tmp/p.env --environment=production`
-   for `BACKUP_PASSPHRASE` and `BLOB_READ_WRITE_TOKEN` (delete the file after).
-2. `npx vercel blob list --rw-token "$BLOB_READ_WRITE_TOKEN"` and
-   `npx vercel blob get db/dalaa-<stamp>.dump.gpg --rw-token …` to download one.
-3. `gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" -d dalaa-<stamp>.dump.gpg > dalaa.dump`
-4. Restore into an **empty** database first (staging, or a new one), never
-   straight over production: `pg_restore --no-owner --no-privileges -d "$TARGET_URL" dalaa.dump`.
+1. Import the private key once:
+   `security find-generic-password -s "DALAA backup private key" -w | gpg --import`
+2. Get the Blob token: `vercel -Q ~/.vercel-dalaa env pull /tmp/p.env --environment=production`
+   (it's `BLOB_READ_WRITE_TOKEN`; delete the file after).
+3. List and download one: `npx vercel blob list --rw-token "$BLOB_READ_WRITE_TOKEN"`, then
+   `npx vercel blob get db/dalaa-<stamp>.dump.gpg --rw-token …`.
+4. `gpg -d dalaa-<stamp>.dump.gpg > dalaa.dump`
+5. Restore into an **empty** database first (a new one, never staging or
+   production directly): `pg_restore --no-owner --no-privileges -d "$TARGET_URL" dalaa.dump`.
    Check it, then decide what to copy back.
 
 **On a BYU server (planned, D-047):**
