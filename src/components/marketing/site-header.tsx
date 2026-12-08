@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { Logo } from "@/components/logo";
 import { buttonStyles } from "@/components/ui";
 import { useDismiss } from "@/components/use-dismiss";
+import { inkButton, outlineButton } from "./page-blocks";
 import { groupItems, isGroup, MENU, WALKTHROUGH_URL, type Cta, type NavGroup, type NavItem } from "./nav";
 
 /** Closes the panel a link sits in: the header stays mounted across pages. */
@@ -30,11 +31,6 @@ function CtaLink({ cta, className }: { cta: Cta; className: string }) {
   );
 }
 
-/** The panels' full-width ink button, and the header's outlined one (LearnWise's layout, dala's colors). */
-const panelButton =
-  "flex min-h-12 w-full items-center justify-center rounded-control bg-text px-5 text-base font-medium text-surface transition-colors hover:bg-text/85";
-const outlineButton =
-  "inline-flex min-h-[41px] items-center justify-center rounded-control border border-text bg-surface px-4 py-2 font-medium whitespace-nowrap text-text transition-colors hover:bg-subtle";
 
 /** A big text link, as in a panel's list. */
 function BigLink({ item }: { item: NavItem }) {
@@ -90,14 +86,14 @@ function PanelBody({ group }: { group: NavGroup }) {
           <div className="flex flex-col gap-5">
             <p className="font-display text-3xl font-semibold tracking-tight text-text">{group.intro.title}</p>
             <p className="text-base text-muted">{group.intro.body}</p>
-            <CtaLink cta={group.intro.cta} className={panelButton} />
+            <CtaLink cta={group.intro.cta} className={inkButton} />
           </div>
           <div className="md:border-l md:border-border md:pl-10">{lists}</div>
         </div>
       ) : (
         lists
       )}
-      {group.footerCta && <CtaLink cta={group.footerCta} className={panelButton} />}
+      {group.footerCta && <CtaLink cta={group.footerCta} className={inkButton} />}
     </div>
   );
 }
