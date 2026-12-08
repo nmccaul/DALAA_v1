@@ -101,7 +101,7 @@ hiding a link is never the protection.
   origin; an old cookie verifies as `canvas`; a cookie with its origin
   changed by hand fails verification; lint, typecheck, tests green.
 
-- [ ] **T05 Course views are Canvas-only; the website lands in the portal.**
+- [x] **T05 Course views are Canvas-only; the website lands in the portal.**
   With a `website` session, every teacher and student page redirects to the
   portal home: `/superuser` for super users, `/admin` for department admins
   (one helper, e.g. `portalHome(actor)`, used everywhere). Enforce it in one
