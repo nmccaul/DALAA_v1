@@ -37,13 +37,19 @@ hiding a link is never the protection.
   `spendSummary` rewritten as grouped passes; the Overview runs in two
   batches of at most five. Times in PROGRESS.
 
-- [ ] **T02b The rest of the portal pages, measured.** Extend
+- [x] **T02b The rest of the portal pages, measured.** (Production run not done: see T02b-prod.) Extend
   `scripts/profile-portals.mts` to `/superuser/logs`, `/superuser/people`,
   `/superuser/feedback` and each `/admin/d/[id]/…` sidebar page; record each
   page's slowest query on production in PROGRESS; sequence any page that
   fires more than five queries at once (the admin layout's switcher plus the
   department layout plus the page). Indexes only where a plan shows a
   sequential scan that matters.
+
+- [!] **T02b-prod Production times for the T02b pages.** BLOCKED: needs
+  Nathan. The loop's permission check refused `npm run profile-portals --
+  --prod` (2026-12-08). Run it once (read-only, rolled back, URL never
+  printed) and paste each page's slowest query into PROGRESS, or allow it
+  for the loop.
 
 - [ ] **T02c Skeletons on navigation.** `loading.tsx` for `(admin)/admin`,
   `(admin)/admin/d/[departmentId]` and `(superuser)/superuser`, inside the
