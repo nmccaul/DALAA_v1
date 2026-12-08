@@ -121,7 +121,7 @@ hiding a link is never the protection.
   `/sign-in` shows the form and signing in lands in the portal without
   signing out first; both widths.
 
-- [ ] **T06 Every click shows it was heard.** The sign-in buttons (password
+- [x] **T06 Every click shows it was heard.** The sign-in buttons (password
   and dev login ID) show a pending state: disabled, a different color, and
   "Signing in…". Use the shared `Button` (`src/components/ui.tsx`) if it can
   take a pending state from `useFormStatus`; otherwise add that once there,
