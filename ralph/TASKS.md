@@ -91,7 +91,7 @@ hiding a link is never the protection.
 
 ## B. Sign-in and where people land
 
-- [ ] **T04 Sessions know where they started.** Add the origin (`canvas` or
+- [x] **T04 Sessions know where they started.** Add the origin (`canvas` or
   `website`) inside the signed session (`src/auth/session.ts`,
   `startSession` in `src/auth/current.ts`). Old cookies without it verify
   as `canvas`, so nobody is signed out. LTI launch → `canvas`. `/api/lti/open`
