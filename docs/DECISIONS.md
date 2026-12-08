@@ -59,6 +59,7 @@ Still-open questions are in *Open*, after the list.
 | D-055 | A Study Chat says what students do in it; its scenario speaks of "the AI" | current |
 | D-056 | Departments set their own AI budgets and models; super admins budget courses with no department | updated (D-057) |
 | D-057 | Four experiences: teachers and students in Canvas, an admin portal and a superuser portal outside it; everything is a department | current |
+| D-058 | Data safety: no test sign-in on the live site, a staging database for previews, backups, soft delete, grade history | current |
 
 ---
 
@@ -1031,3 +1032,13 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
 - **Teachers in Canvas see usage and change nothing about money or models.** Setup › AI and usage is read only: the course's spend, its department's budget and period, who manages it, and **Open admin portal** (through a one-time code, in a new tab) when the teacher administers that department. The first-launch payment step, the weekly limit, DALAA credit and "Pay for this course yourself" are gone; the own-key choice stays only where the DALAA team allows it (`own_key_allowed`). The daily message limit per student is on Activity defaults. Old tables stay, for history.
 - **Feedback moved** from the teacher side to the superuser portal (`/superuser/feedback`). Logs show each AI call's time taken (`ai_calls.latency_ms`, NULL when unknown) and the Overview the median and 95th percentile per model. Every moved address redirects.
 - **Not yet:** an authenticator second step for super users (D-053) before real departments join.
+
+### D-058 · Data safety: no test sign-in on the live site, a staging database for previews, backups, soft delete, grade history
+*2026-12-07, Nathan, after the database and workflow audit (read-only, over the Supabase MCP) that followed the sign-in hangs of 12-04 and 12-07.* The schema holds up; the flaws are in access, environments and how records can be lost.
+- **The test sign-in is never on the live site** (`src/auth/dev.ts`: off whenever `VERCEL_ENV` is `production`, and its settings are removed from Production). It signed in anyone with one shared password as any staff member, super admins included, or any student. View as covers seeing other roles; local and staging keep it.
+- **Previews and the overnight loop use a staging database** with their own secrets, never production's. Until now every branch's preview ran with production's database, session secret and Canvas-token key. Production's session and View-as secrets are rotated once that's done; the Canvas-token key is a separate decision (rotating it means re-encrypting every token).
+- **Backups are verified, with point-in-time recovery before the Winter pilot**, and one restore drill into staging, written up in README.
+- **Student work is never hard-deleted by the app.** Activities (and courses) get `deleted_at`; a superuser can restore; foreign keys under attempts move from CASCADE to RESTRICT.
+- **Grade changes keep their history** in an append-only `result_changes`, like `budget_changes` and `credit_grants`.
+- **The app connects as its own role** (`dalaa_app`: read and write rows, no schema changes), with the time limits of #238; migrations keep the owner role. Supabase's Data API is turned off.
+- **Later:** feedback screenshots move out of the database into private storage, expired sign-in rows are cleaned up daily, a retention rule for student records is agreed and written down, the pooler gets more connections, and superusers get a second sign-in step.
