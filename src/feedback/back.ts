@@ -16,8 +16,3 @@ export function feedbackBack(from: string | string[] | undefined): Back {
   }
   return { href: INBOX, label: "‹ All feedback reports" };
 }
-
-/** A report's page, remembering the list it was opened from. */
-export function reportHref(id: string, from: string): string {
-  return `${INBOX}/${id}?from=${encodeURIComponent(from)}`;
-}
