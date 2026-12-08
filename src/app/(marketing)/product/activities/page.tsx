@@ -16,14 +16,14 @@ export default function ActivitiesPage() {
           Each activity is built around how that kind of learning works. Students question, explain and defend; the AI
           pushes back the way a good teacher would.
         </p>
-        <p>You bring the reading, case or assignment. DALAA drafts the activity for you to edit.</p>
+        <p>You bring the reading, case or assignment. dala drafts the activity for you to edit.</p>
       </Hero>
       <section className="border-y border-border bg-surface">
         <ul className="mx-auto flex max-w-6xl flex-col divide-y divide-border px-4 sm:px-6">
           {TOOLS.map((tool) => {
             const Icon = tool.icon;
             return (
-              <li key={tool.slug} className="grid gap-4 py-10 md:grid-cols-[14rem_1fr_1fr] md:gap-10">
+              <li key={tool.slug} id={tool.slug} className="grid scroll-mt-24 gap-4 py-10 md:grid-cols-[14rem_1fr_1fr] md:gap-10">
                 <span className="flex items-center gap-3 self-start">
                   <span style={{ color: tool.accent }}>
                     <Icon size={30} weight="duotone" aria-hidden />

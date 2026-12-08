@@ -8,7 +8,7 @@ export default function CostsPage() {
     <>
       <Hero eyebrow="Cost Tracking & Model Management" title="AI costs in plain view, decided by the people who pay.">
         <p>
-          DALAA runs the AI and holds the keys. Each department sets its own budget and chooses which models its courses
+          dala runs the AI and holds the keys. Each department sets its own budget and chooses which models its courses
           use. Teachers see what their course has used; nobody gets a surprise bill.
         </p>
       </Hero>

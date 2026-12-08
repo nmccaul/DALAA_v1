@@ -34,6 +34,31 @@
   /* The Feedback tab: bright so it's easy to find, on the edge so it covers nothing. */
   --highlight: #ffcf33;
   --highlight-hover: #f5bd00;
+  --r-control: 3px;
+  --r-panel: 4px;
+}
+
+/*
+ * The public site (D-060): the dala logo's navy and sparkle blue, with rounder
+ * corners. Only the pages outside the app wear it; teachers and students in
+ * Canvas keep the tokens above. White on accent >= 4.5:1 (site-colors.test.ts).
+ */
+.site {
+  --bg: #f5f7fc;
+  --surface: #ffffff;
+  --subtle: #eef2f9;
+  --text: #101a33;
+  --muted: #545f78;
+  --border: #e1e6ef;
+  --border-strong: #c3cbda;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eaf1ff;
+  --accent-text: #1d4ed8;
+  --r-control: 0.625rem;
+  --r-panel: 1rem;
+  background: var(--surface);
+  color: var(--text);
 }
 
 @theme inline {
@@ -57,8 +82,8 @@
   --color-highlight-hover: var(--highlight-hover);
   --font-sans: var(--font-lato);
   --font-display: var(--font-lato);
-  --radius-control: 3px;
-  --radius-panel: 4px;
+  --radius-control: var(--r-control);
+  --radius-panel: var(--r-panel);
 }
 
 html {

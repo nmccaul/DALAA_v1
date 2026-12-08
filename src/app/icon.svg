@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="dala">
+  <defs>
+    <linearGradient id="spark" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a5ae0"/>
+      <stop offset="1" stop-color="#3d72ee"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#spark)" d="M26 13Q31.5 32.5 51 38Q31.5 43.5 26 63Q20.5 43.5 1 38Q20.5 32.5 26 13Z"/>
+  <path fill="#5ab4e6" d="M51 1Q53.6 10.4 63 13Q53.6 15.6 51 25Q48.4 15.6 39 13Q48.4 10.4 51 1Z"/>
+</svg>

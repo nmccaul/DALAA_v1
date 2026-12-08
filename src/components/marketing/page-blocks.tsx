@@ -72,7 +72,7 @@ export function Features({ title, intro, items }: { title: string; intro?: strin
   );
 }
 
-export function CallToAction({ title = "Want DALAA in your class?", children }: { title?: string; children?: ReactNode }) {
+export function CallToAction({ title = "Want dala in your class?", children }: { title?: string; children?: ReactNode }) {
   return (
     <section className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 sm:px-6">
       <h2 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">{title}</h2>

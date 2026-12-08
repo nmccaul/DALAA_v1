@@ -12,7 +12,7 @@ export default function AutograderPage() {
         aside={<Shot name="results" alt="A teacher's results for a Study Chat, with each student's grade" priority />}
       >
         <p>
-          DALAA grades each finished activity against your rubric, criterion by criterion, and quotes the parts of the
+          dala grades each finished activity against your rubric, criterion by criterion, and quotes the parts of the
           student&apos;s own work that earned each score.
         </p>
       </Hero>

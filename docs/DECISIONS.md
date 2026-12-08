@@ -61,6 +61,7 @@ Still-open questions are in *Open*, after the list.
 | D-057 | Four experiences: teachers and students in Canvas, an admin portal and a superuser portal outside it; everything is a department | current |
 | D-058 | Data safety: no test sign-in on the live site, a staging database for previews, backups, soft delete, grade history | current |
 | D-059 | The landing page becomes a small public site, with a menu modelled on LearnWise's | current |
+| D-060 | The dala logo and name on the public site, with LearnWise-style menus; the app follows later | current |
 
 ---
 
@@ -1050,3 +1051,11 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
 - **Nothing unbuilt is presented as built.** Tools come from the catalog with its live / coming-soon status; only Canvas is unlabelled among LMSs (tested). DALAA runs only in Canvas today (D-047); other LMSs are on the roadmap.
 - **Institution Stories has no stories until a pilot instructor gives us one in their own words.** Until then it describes the Winter 2027 pilot and invites pilot partners. D-051's copy rules hold on every page.
 - **Book a walkthrough is how people get in touch;** a Product tour page shows the real screenshots in order. The sign-in for the DALAA team and department admins stays a quiet "Sign in" link in the header and footer.
+
+### D-060 · The dala logo and name on the public site, with LearnWise-style menus; the app follows later
+*2026-12-08, Nathan: "lets copy more of their ui. it looks professional", then the new logo: "it stands for dynamic ai learning activities. feel free to adjust colors".* Builds on D-059.
+- **The logo** is the lowercase "dala" wordmark in navy with two blue sparkles, redrawn as SVG from Nathan's image (`public/brand/dala-logo.svg`; the sparkles alone are `dala-mark.svg` and the favicon). `src/components/logo.tsx` uses it everywhere, the portals included. The old `dalaa-*` PNGs stay until the app is renamed.
+- **"dala" on the public site** (landing, menus, pages, titles), with "Dynamic AI Learning Activities" on the home page. Teachers and students inside Canvas still see "DALAA" in text until a later PR renames the app (ROADMAP).
+- **The public site wears the logo's colors** (the `.site` scope in `globals.css`: navy text, sparkle blue accent, rounder corners). The app keeps Canvas's look (D-032). `nav.test.ts` checks the contrast.
+- **The menus follow LearnWise's layout in our own words:** wide panels with an intro column and a dark button beside large links (Product, Use Cases), and a logo grid with "See all integrations" (Integrations).
+- **Real LMS logos**, every one but Canvas marked "Coming soon", with a line on `/integrations` that the names and logos belong to their owners. Canvas and Moodle come from Simple Icons (CC0), Blackboard, D2L and Sakai from their own sites; Schoology and Open LMS are lettered tiles until we have theirs.
