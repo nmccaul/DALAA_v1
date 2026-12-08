@@ -51,7 +51,7 @@ hiding a link is never the protection.
   printed) and paste each page's slowest query into PROGRESS, or allow it
   for the loop.
 
-- [ ] **T02c Skeletons on navigation.** `loading.tsx` for `(admin)/admin`,
+- [x] **T02c Skeletons on navigation.** `loading.tsx` for `(admin)/admin`,
   `(admin)/admin/d/[departmentId]` and `(superuser)/superuser`, inside the
   shell (with the Feedback tab, T08b); browser shows it on navigation at both
   widths.
