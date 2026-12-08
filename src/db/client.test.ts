@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import postgres from "postgres";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { QueryTimeoutError, withTimeout } from "./client";
+import { db, dropIfIdle, IDLE_RESET_MS, QueryTimeoutError, resetPoolStateForTests, withTimeout } from "./client";
 
 const settle = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -69,5 +69,64 @@ describe("postgres.js, patched (patches/postgres+3.4.9.patch)", () => {
       await pg.close();
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("an idle pool is replaced, not reused (Nathan, 2026-12-08: idle, then /admin/all timed out)", () => {
+  let dir: string;
+  let pg: PGlite;
+  let server: PGLiteSocketServer;
+  const savedUrl = process.env.DATABASE_URL;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), "dalaa-pg-"));
+    pg = new PGlite();
+    // postgres.js can't take a socket path from a URL, so this one listens on a local port.
+    const port = 55_000 + Math.floor(Math.random() * 5_000);
+    server = new PGLiteSocketServer({ db: pg, host: "127.0.0.1", port, maxConnections: 20 });
+    await server.start();
+    process.env.DATABASE_URL = `postgres://postgres@127.0.0.1:${port}/postgres`;
+    resetPoolStateForTests();
+  });
+  afterEach(async () => {
+    dropIfIdle(Date.now() + 10 * IDLE_RESET_MS);
+    await settle();
+    resetPoolStateForTests();
+    if (savedUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = savedUrl;
+    await server.stop();
+    await pg.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("keeps a pool in use, and drops one that sat idle longer than IDLE_RESET_MS", async () => {
+    expect(await db().query("select 1 as one")).toEqual([{ one: 1 }]);
+    expect(dropIfIdle(Date.now() + 1_000)).toBe(false);
+    expect(dropIfIdle(Date.now() + IDLE_RESET_MS + 1)).toBe(true);
+    expect(dropIfIdle(Date.now() + IDLE_RESET_MS + 1)).toBe(false); // nothing left to drop
+  });
+
+  it("the next query after an idle pause opens a fresh pool, even through a Db kept from before", async () => {
+    const kept = db();
+    expect(await kept.query("select 1 as one")).toEqual([{ one: 1 }]);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + IDLE_RESET_MS + 1_000); // the instance was frozen this long
+      expect(await kept.query("select 2 as two")).toEqual([{ two: 2 }]);
+      expect(dropIfIdle(Date.now() + 1_000)).toBe(false); // that query made the new pool active
+    } finally {
+      vi.useRealTimers();
+    }
+    await settle();
+    expect(unhandled).toEqual([]);
+  });
+
+  it("never drops the pool while a query or transaction is running on it", async () => {
+    const seen = await db().transaction(async (tx) => {
+      const dropped = dropIfIdle(Date.now() + 10 * IDLE_RESET_MS);
+      const [row] = await tx.query<{ ok: number }>("select 1 as ok");
+      return { dropped, row };
+    });
+    expect(seen).toEqual({ dropped: false, row: { ok: 1 } });
   });
 });

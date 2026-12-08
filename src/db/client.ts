@@ -86,7 +86,55 @@ export function wrap(conn: postgres.Sql | postgres.TransactionSql, guard: <T>(ru
   };
 }
 
-/** The app's pool, every query time-limited (QUERY_TIMEOUT_MS). */
+/**
+ * After this long with nothing running, the pool's connections are not
+ * trusted (Nathan, 2026-12-08: "the page crashes after I sit idle for a few
+ * seconds"; /admin/all timed out at 25 s). On Vercel an instance is frozen
+ * between requests: its timers stop, so `idle_timeout` never fires, while
+ * Supabase's pooler drops the idle connections. The first query after the
+ * pause then waits on a dead connection until QUERY_TIMEOUT_MS. Measured by
+ * the wall clock, which keeps running while the instance is frozen, so a
+ * waking instance opens fresh connections (a few ms through the pooler).
+ */
+export const IDLE_RESET_MS = 5_000;
+
+let inFlight = 0;
+let lastActive = 0;
+
+/** Drops the pool when it has sat unused for IDLE_RESET_MS and nothing is running on it. */
+export function dropIfIdle(now = Date.now()): boolean {
+  if (!pool || inFlight > 0 || now - lastActive <= IDLE_RESET_MS) return false;
+  resetPool();
+  return true;
+}
+
+async function tracked<T>(run: () => Promise<T>): Promise<T> {
+  dropIfIdle();
+  inFlight++;
+  lastActive = Date.now();
+  try {
+    return await withTimeout(run());
+  } finally {
+    inFlight--;
+    lastActive = Date.now();
+  }
+}
+
+/**
+ * The app's pool, every query time-limited (QUERY_TIMEOUT_MS). The pool is
+ * looked up per query, not when `db()` is called, so a dropped idle pool is
+ * never used again by a `Db` someone kept.
+ */
 export function db(): Db {
-  return wrap(sql(), (run) => withTimeout(run));
+  return {
+    query: <T>(text: string, values: readonly unknown[] = []) => tracked(() => wrap(sql()).query<T>(text, values)),
+    transaction: <T>(fn: (tx: Db) => Promise<T>) => tracked(() => wrap(sql()).transaction(fn)),
+  };
+}
+
+/** For tests: forget the pool and its activity without touching a database. */
+export function resetPoolStateForTests(): void {
+  pool = undefined;
+  inFlight = 0;
+  lastActive = 0;
 }
