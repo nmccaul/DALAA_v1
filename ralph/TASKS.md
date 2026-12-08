@@ -155,7 +155,7 @@ hiding a link is never the protection.
   admin (no switch); tests for the panel's query; release note not needed
   (admins only).
 
-- [ ] **T08 Feedback inbox out of Canvas.** On the course Help tab
+- [x] **T08 Feedback inbox out of Canvas.** (Browser check moved to T09: the loop's permission check refused making a local login code.) On the course Help tab
   (`src/app/(teacher)/courses/[courseId]/help/page.tsx`), super users no
   longer see "Everyone's feedback" or the Mine/Everyone toggle: everyone sees
   "Your feedback" (their own reports), as teachers do. Super users get one
@@ -188,7 +188,9 @@ hiding a link is never the protection.
   and as a temporary sample department admin, locally at 1280 and 390,
   repeat each problem from PLAN.md's list and write in PROGRESS, one line
   each, whether it's fixed and how you checked. Fix any small leftover in
-  this pass; split out anything bigger as T09a, T09b…. Remove the temporary
+  this pass; split out anything bigger as T09a, T09b…. **Also T08's browser
+  check:** Help as natetest in a Canvas session (iframe and direct) at both
+  widths shows only "Your feedback" and "Open the feedback inbox" (new tab). Remove the temporary
   admin afterwards. **Done when:** all seven lines in PROGRESS say fixed, or
   name the follow-up task.
 
