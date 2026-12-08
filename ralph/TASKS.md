@@ -143,6 +143,22 @@ hiding a link is never the protection.
   super user is their own only; browser check of Help in an iframe and
   directly as natetest at both widths.
 
+- [ ] **T08b The Feedback tab on every portal page.** (Nathan, 2026-12-07:
+  "the feedback tab should be present in both admin and superuser portal
+  too. it needs to be everywhere while we develop.") `PortalShell` already
+  renders `FeedbackButton`; make sure it shows, and works, on every page of
+  `/admin` and `/superuser`, including `loading.tsx`, `error.tsx` and
+  not-found pages (T01/T02 added some of these; an `error.tsx` may sit
+  outside the shell, so add the button there directly), and on `/sign-in`
+  if a report can be filed there (PLAN.md). A report filed from a portal page
+  records that page, shows in `/superuser/feedback` with a sensible place
+  (`src/feedback/area.ts` may need an "Admin portal" / "Superuser portal"
+  area), and its screenshot works outside the Canvas frame. **Done when:**
+  a test for the area of portal URLs; browser: file one report from
+  `/admin/d/<id>/budget` and one from `/superuser/logs` locally at both
+  widths, see both in the local inbox, then delete those two local test
+  reports.
+
 - [ ] **T09 Walk through Nathan's seven problems.** As natetest (super user)
   and as a temporary sample department admin, locally at 1280 and 390,
   repeat each problem from PLAN.md's list and write in PROGRESS, one line

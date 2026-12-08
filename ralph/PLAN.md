@@ -87,6 +87,14 @@ and reported, in his words:
   their reports. Super users no longer see "Everyone's feedback" in Canvas.
   On Help they see only their own reports, like any teacher, plus a link
   "Open the feedback inbox ↗" (new tab to `/superuser/feedback`).
+- **The Feedback tab is everywhere while we develop (Nathan, 2026-12-07).**
+  The yellow Feedback tab (`FeedbackButton`, `src/components/feedback`) is on
+  every page of both portals, including their loading, error and not-found
+  pages, and on `/sign-in`, as it is in Canvas. Reports filed from the
+  portals land in the same inbox, with the portal page as their place.
+  Anyone signed out can't file one (as today); on `/sign-in` it may ask
+  them to sign in first, or not show. Decide from how `FeedbackButton`
+  handles no session, and say which in PROGRESS.
 - **Every click shows it was heard.** Sign-in buttons and every portal form
   button show a pending state (disabled, a different color, "Signing in…" /
   "Saving…"), using `useFormStatus` or the existing `Button` component.
