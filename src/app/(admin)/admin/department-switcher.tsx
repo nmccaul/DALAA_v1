@@ -3,7 +3,7 @@
 import { CaretDown } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { isCurrentTab } from "@/components/tab-match";
 import { useDismiss } from "@/components/use-dismiss";
 
@@ -20,6 +20,8 @@ export function DepartmentSwitcher({ departments, all }: { departments: readonly
   const close = () => ref.current?.removeAttribute("open");
   const { departmentId } = useParams<{ departmentId?: string }>();
   const path = usePathname();
+  // Any navigation closes the menu, including Back and Forward.
+  useEffect(() => close(), [path]);
   const onAll = isCurrentTab({ href: "/admin/all", label: "" }, path);
   const current = departments.find((d) => d.id === departmentId);
   const label = current?.name ?? (onAll ? "All departments" : "Choose a department");

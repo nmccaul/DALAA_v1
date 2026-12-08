@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { listDeletedActivities } from "@/activities/archive";
 import { requireSuperUser } from "@/auth/guards";
 import { LocalTime } from "@/components/local-time";
-import { Button, EmptyState, PageHeader } from "@/components/ui";
+import { EmptyState, PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { Notices } from "@/components/portal-notices";
 import { db } from "@/db/client";
 import { restoreActivityAction } from "./actions";
@@ -60,7 +61,7 @@ export default async function DeletedActivitiesPage({ searchParams }: PageProps<
                     ) : (
                       <form action={restoreActivityAction}>
                         <input type="hidden" name="id" value={d.id} />
-                        <Button variant="secondary">Restore</Button>
+                        <SubmitButton variant="secondary" pendingLabel="Restoring…">Restore</SubmitButton>
                       </form>
                     )}
                   </td>

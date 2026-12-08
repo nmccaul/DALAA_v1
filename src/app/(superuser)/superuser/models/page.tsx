@@ -3,7 +3,8 @@ import Link from "next/link";
 import { gatewayCatalog } from "@/ai/gateway-catalog";
 import { listModels, type Purpose } from "@/ai/model-list";
 import { defaultModels } from "@/ai/models";
-import { Button, inputStyles, PageHeader } from "@/components/ui";
+import { inputStyles, PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db/client";
 import { Panel } from "@/results/insights-charts";
 import { requireSuperUser } from "@/auth/guards";
@@ -58,7 +59,7 @@ export default async function ModelsPage({ searchParams }: PageProps<"/superuser
             </a>
             <form action={refreshPricesAction}>
               <input type="hidden" name="purpose" value={purpose} />
-              <Button variant="secondary">Refresh prices</Button>
+              <SubmitButton variant="secondary" pendingLabel="Refreshing…">Refresh prices</SubmitButton>
             </form>
           </span>
         }
@@ -130,7 +131,7 @@ export default async function ModelsPage({ searchParams }: PageProps<"/superuser
                 <option value="grader">Grading and drafting</option>
               </select>
             </label>
-            <Button>Add model</Button>
+            <SubmitButton pendingLabel="Adding…">Add model</SubmitButton>
           </form>
         </Panel>
       </div>

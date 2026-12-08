@@ -7,7 +7,8 @@ import { loginIdLabel, type LoginIdLabel } from "@/auth/login-id";
 import { passwordSignInAvailable } from "@/auth/password";
 import { portalHome } from "@/auth/portal-home";
 import { Logo } from "@/components/logo";
-import { Button, inputStyles } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
+import { inputStyles } from "@/components/ui";
 import { devSignIn, passwordSignIn } from "./actions";
 
 export const metadata: Metadata = { title: "DALAA team sign-in" };
@@ -71,7 +72,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
             <span className="font-medium">Password</span>
             <input name="password" type="password" required autoComplete="current-password" className={inputStyles} />
           </label>
-          <Button>Sign in</Button>
+          <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
         </form>
       )}
       <p className="rounded-panel border border-border bg-surface px-4 py-3 text-sm text-muted">
@@ -99,7 +100,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
                 <input name="password" type="password" required className={inputStyles} />
               </label>
             )}
-            <Button variant="secondary">Sign in with {loginId.noun}</Button>
+            <SubmitButton variant="secondary" pendingLabel="Signing in…">
+              Sign in with {loginId.noun}
+            </SubmitButton>
           </form>
         </details>
       )}

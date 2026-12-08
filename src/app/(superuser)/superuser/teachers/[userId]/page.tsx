@@ -6,7 +6,8 @@ import { lastDays, spendSummary, usd } from "@/ai/usage";
 import { teacherForAdmin } from "@/admin/accounts";
 import { LocalTime } from "@/components/local-time";
 import { SpendPanels } from "@/components/spend";
-import { Button, inputStyles, PageHeader } from "@/components/ui";
+import { inputStyles, PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db/client";
 import { Panel, StatTile } from "@/results/insights-charts";
 import { ViewAsButton } from "@/components/view-as-button";
@@ -90,7 +91,7 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
           <input type="hidden" name="userId" value={userId} />
           <input type="hidden" name="allowed" value={teacher.ownKeyAllowed ? "0" : "1"} />
           <span>{teacher.ownKeyAllowed ? "Allowed." : "Not allowed."}</span>
-          <Button variant="secondary">{teacher.ownKeyAllowed ? "Turn off" : "Allow their own key"}</Button>
+          <SubmitButton variant="secondary" pendingLabel="Saving…">{teacher.ownKeyAllowed ? "Turn off" : "Allow their own key"}</SubmitButton>
         </form>
       </Panel>
 
@@ -108,7 +109,7 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
             <>
               <input type="hidden" name="resume" value="1" />
               <div>
-                <Button>Turn AI back on</Button>
+                <SubmitButton pendingLabel="Turning AI back on…">Turn AI back on</SubmitButton>
               </div>
             </>
           ) : (
@@ -118,7 +119,7 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
                 <input name="reason" required placeholder="Unusual use; we're looking into it" className={inputStyles} />
               </label>
               <div>
-                <Button variant="danger">Pause AI</Button>
+                <SubmitButton variant="danger" pendingLabel="Pausing…">Pause AI</SubmitButton>
               </div>
             </>
           )}

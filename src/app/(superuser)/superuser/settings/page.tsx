@@ -4,7 +4,8 @@ import { dailyAlertUsd } from "@/admin/accounts";
 import { currentDefaultModels } from "@/ai/models";
 import { requireSuperUser } from "@/auth/guards";
 import { Notices } from "@/components/portal-notices";
-import { Button, inputStyles, PageHeader } from "@/components/ui";
+import { inputStyles, PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db/client";
 import { Panel } from "@/results/insights-charts";
 import { dailyAlertAction } from "./actions";
@@ -27,7 +28,7 @@ export default async function SuperuserSettingsPage({ searchParams }: PageProps<
               <span className="text-sm font-bold">Alert above (US dollars)</span>
               <input name="amount" inputMode="decimal" defaultValue={alert ?? ""} placeholder="No alert" className={`${inputStyles} w-40`} />
             </label>
-            <Button>Save</Button>
+            <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
           </form>
         </Panel>
         <Panel title="DALAA's AI models" note="Which models DALAA uses, in order, with prices and tests.">

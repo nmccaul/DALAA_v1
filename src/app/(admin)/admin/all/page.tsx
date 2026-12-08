@@ -4,6 +4,7 @@ import { listModels } from "@/ai/model-list";
 import { can } from "@/auth/access";
 import { requireSuperUser } from "@/auth/guards";
 import { Button, EmptyState, inputStyles, PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db/client";
 import { getDepartment, listDepartments, type DepartmentCourse } from "@/departments/departments";
 import { sampleCounts } from "@/departments/samples";
@@ -97,7 +98,7 @@ export default async function AllDepartmentsPage({ searchParams }: PageProps<"/a
           note={`Made-up departments, people, courses and spending marked "Sample", so this page has something to show: ${samples.departments} departments, ${samples.people} people, ${samples.courses} courses. Nobody can sign in as them. Their made-up spending shows on Overview until they're removed. Real ones are never touched.`}
         >
           <form action={removeSamplesAction}>
-            <Button variant="secondary">Remove the sample departments</Button>
+            <SubmitButton variant="secondary" pendingLabel="Removing…">Remove the sample departments</SubmitButton>
           </form>
         </Panel>
       )}

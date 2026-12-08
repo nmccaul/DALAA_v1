@@ -6,8 +6,9 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
-const base =
-  "inline-flex min-h-[41px] items-center justify-center gap-1.5 rounded-control border px-3.5 py-2 text-base transition-colors disabled:opacity-50";
+const shape =
+  "inline-flex min-h-[41px] items-center justify-center gap-1.5 rounded-control border px-3.5 py-2 text-base transition-colors";
+const base = `${shape} disabled:opacity-50`;
 
 export const buttonStyles = {
   primary: `${base} border-accent-hover bg-accent text-white hover:bg-accent-hover`,
@@ -16,14 +17,41 @@ export const buttonStyles = {
   danger: `${base} border-danger bg-danger text-white hover:bg-danger/90`,
 } as const;
 
+/** A clicked button while its form is sent: one look for every variant, so the click visibly landed. */
+export const pendingButtonStyles = `${shape} cursor-progress border-accent bg-accent-soft text-accent-text`;
+
 type Variant = keyof typeof buttonStyles;
 
+/**
+ * `pending`: the form is on its way. The button is disabled, changes color,
+ * spins, and shows `pendingLabel` if given. Forms get it from
+ * `SubmitButton` (src/components/submit-button.tsx), which reads the form's status.
+ */
 export function Button({
   variant = "primary",
   className = "",
+  pending = false,
+  pendingLabel,
+  disabled,
+  children,
   ...props
-}: ComponentProps<"button"> & { variant?: Variant }) {
-  return <button className={`${buttonStyles[variant]} ${className}`} {...props} />;
+}: ComponentProps<"button"> & { variant?: Variant; pending?: boolean; pendingLabel?: ReactNode }) {
+  if (!pending) {
+    return (
+      <button className={`${buttonStyles[variant]} ${className}`} disabled={disabled} {...props}>
+        {children}
+      </button>
+    );
+  }
+  return (
+    <button className={`${pendingButtonStyles} ${className}`} disabled aria-busy="true" {...props}>
+      <span
+        aria-hidden
+        className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+      />
+      {pendingLabel ?? children}
+    </button>
+  );
 }
 
 export function ButtonLink({
