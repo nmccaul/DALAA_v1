@@ -168,7 +168,7 @@ hiding a link is never the protection.
   super user is their own only; browser check of Help in an iframe and
   directly as natetest at both widths.
 
-- [ ] **T08b The Feedback tab on every portal page.** (Nathan, 2026-12-07:
+- [x] **T08b The Feedback tab on every portal page.** (Nathan, 2026-12-07:
   "the feedback tab should be present in both admin and superuser portal
   too. it needs to be everywhere while we develop.") `PortalShell` already
   renders `FeedbackButton`; make sure it shows, and works, on every page of
