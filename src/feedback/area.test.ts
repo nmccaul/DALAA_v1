@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feedbackArea, isTab, sectionsOf, TABS } from "./area";
+import { feedbackArea, isTab, placeLabel, sectionsOf, TABS } from "./area";
 
 const site = "https://dalaa-v1.vercel.app";
 const course = `${site}/courses/0e0735e5-ad33-470d-8713-bb0464c9ed00`;
@@ -47,12 +47,32 @@ describe("feedbackArea", () => {
   it("puts everything else under Other", () => {
     expect(at(`${site}/courses`)).toBe("other/courses");
     expect(at(`${site}/settings/feedback`)).toBe("other/settings");
-    expect(at(`${site}/sign-in`)).toBe("other/other");
+    expect(at(`${site}/sign-in`)).toBe("other/sign-in");
     expect(at("not a url")).toBe("other/other");
   });
 
+  it("files the admin and superuser portals under their own place", () => {
+    expect(at(`${site}/admin`)).toBe("other/admin");
+    expect(at(`${site}/admin/all`)).toBe("other/admin");
+    expect(at(`${site}/admin/d/${activity}/budget`)).toBe("other/admin");
+    expect(at(`${site}/superuser`)).toBe("other/superuser");
+    expect(at(`${site}/superuser/logs?level=error`)).toBe("other/superuser");
+    expect(at(`${site}/superuser/feedback/${activity}`)).toBe("other/superuser");
+    // Only the portals themselves, not a page that merely starts with the word.
+    expect(at(`${site}/administration`)).toBe("other/other");
+  });
+
+  it("names a place in words for the inbox", () => {
+    expect(placeLabel(feedbackArea(`${site}/admin/d/${activity}/budget`))).toBe("Admin portal");
+    expect(placeLabel(feedbackArea(`${site}/superuser/logs`))).toBe("Superuser portal");
+    expect(placeLabel(feedbackArea(`${course}/grading?view=grades`))).toBe("Results · Grades");
+    expect(placeLabel(feedbackArea(`${course}/help`))).toBe("Help");
+    expect(placeLabel(feedbackArea(`${course}/dalaa`))).toBe("Setup");
+    expect(placeLabel(feedbackArea("not a url"))).toBe("Anything else");
+  });
+
   it("only ever names a section its tab lists", () => {
-    const urls = [course, `${course}/materials/new`, `${course}/grading/attempts/x`, `${course}/students`, `${site}/settings`, `${site}/x`];
+    const urls = [course, `${course}/materials/new`, `${course}/grading/attempts/x`, `${course}/students`, `${site}/settings`, `${site}/x`, `${site}/admin/all`, `${site}/superuser/people`, `${site}/sign-in`];
     for (const url of urls) {
       const p = feedbackArea(url);
       expect(sectionsOf(p.tab).map((s) => s.key)).toContain(p.section);

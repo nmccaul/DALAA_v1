@@ -48,6 +48,9 @@ export const TABS = [
     sections: [
       { key: "courses", label: "Courses list" },
       { key: "settings", label: "Settings" },
+      { key: "admin", label: "Admin portal" },
+      { key: "superuser", label: "Superuser portal" },
+      { key: "sign-in", label: "Team sign-in" },
       { key: "other", label: "Anything else" },
     ],
   },
@@ -62,6 +65,14 @@ export const isTab = (value: unknown): value is Tab => TABS.some((t) => t.key ==
 export const sectionsOf = (tab: Tab) => TABS.find((t) => t.key === tab)!.sections;
 
 const place = (tab: Tab, section: string): Place => ({ tab, section });
+
+/** A place in words, for the feedback inbox: "Results · Grades", or just "Admin portal" under Other. */
+export function placeLabel(p: Place): string {
+  const tab = TABS.find((t) => t.key === p.tab)!;
+  const section = (tab.sections as readonly { key: string; label: string }[]).find((s) => s.key === p.section)?.label ?? "Anything else";
+  if (tab.key === "other") return section;
+  return section === tab.label ? tab.label : `${tab.label} · ${section}`;
+}
 
 /** The tab and section of the page at `url` (a full address, as reports store it). */
 export function feedbackArea(url: string): Place {
@@ -98,6 +109,9 @@ export function feedbackArea(url: string): Place {
     return place("other", "other");
   }
   if (path === "/courses") return place("other", "courses");
+  if (path === "/admin" || path.startsWith("/admin/")) return place("other", "admin");
+  if (path === "/superuser" || path.startsWith("/superuser/")) return place("other", "superuser");
+  if (path === "/sign-in") return place("other", "sign-in");
   if (path.startsWith("/settings")) return place("other", "settings");
   if (path === "" || path.startsWith("/activities")) return place("activities", "student");
   return place("other", "other");

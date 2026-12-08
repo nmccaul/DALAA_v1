@@ -7,6 +7,7 @@ import { loginIdLabel, type LoginIdLabel } from "@/auth/login-id";
 import { passwordSignInAvailable } from "@/auth/password";
 import { portalHome } from "@/auth/portal-home";
 import { Logo } from "@/components/logo";
+import { FeedbackButton } from "@/components/feedback";
 import { SubmitButton } from "@/components/submit-button";
 import { inputStyles } from "@/components/ui";
 import { devSignIn, passwordSignIn } from "./actions";
@@ -31,6 +32,9 @@ const messages = (loginId: LoginIdLabel): Record<string, string> => ({
  * Signed in on the website already: straight to the portal. Signed in from
  * Canvas: the form, so they can open a portal without signing out first;
  * signing in replaces the Canvas session (src/auth/portal-home.ts).
+ *
+ * The Feedback tab shows only to someone signed in (from Canvas): a report
+ * needs a sender, and the feedback API refuses anyone signed out.
  */
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   const actor = await currentActor();
@@ -106,6 +110,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
           </form>
         </details>
       )}
+      {actor && <FeedbackButton />}
     </main>
   );
 }

@@ -36,6 +36,7 @@ const params = { searchParams: Promise.resolve({}) } as never;
 const layoutProps = { children: null, params: Promise.resolve({}) } as never;
 const html = async (page: Promise<ReactElement>) => renderToStaticMarkup(await page);
 const CANVAS_LINE = "signed in from Canvas";
+const FEEDBACK_TAB = "data-feedback";
 
 beforeEach(() => {
   h.actor = null;
@@ -78,6 +79,8 @@ describe("a Canvas session", () => {
     const page = await html(SignInPage(params));
     expect(page).toContain("DALAA team sign-in");
     expect(page).toContain(CANVAS_LINE);
+    // Signed in, so a report has a sender: the Feedback tab is there (T08b).
+    expect(page).toContain(FEEDBACK_TAB);
   });
 
   it("on / still goes to the courses", async () => {
@@ -96,5 +99,7 @@ describe("no session", () => {
     const page = await html(SignInPage(params));
     expect(page).toContain("DALAA team sign-in");
     expect(page).not.toContain(CANVAS_LINE);
+    // The feedback API refuses anyone signed out, so there's no tab to click.
+    expect(page).not.toContain(FEEDBACK_TAB);
   });
 });

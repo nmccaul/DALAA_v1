@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { QUERY_TIMEOUT_DIGEST } from "@/db/errors";
+import { FeedbackButton } from "./feedback";
 import { Button } from "./ui";
 
 /**
@@ -14,11 +15,15 @@ export function PortalError({ error, retry }: { error: unknown; retry: () => voi
   return <PortalErrorPanel error={error} retry={retry} />;
 }
 
-/** The same, for when the portal's own layout failed: there's no shell around it. */
+/**
+ * The same, for when the portal's own layout failed: there's no shell around
+ * it, so this page brings its own Feedback tab (the shell's isn't there).
+ */
 export function PortalLayoutError({ error, retry }: { error: unknown; retry: () => void }) {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <PortalErrorPanel error={error} retry={retry} />
+      <FeedbackButton />
     </main>
   );
 }
