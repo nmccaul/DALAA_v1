@@ -81,7 +81,7 @@ hiding a link is never the protection.
   fixtures); the browser shows the skeleton on navigation; lint and
   typecheck green.
 
-- [ ] **T03 CHECKPOINT A.** Checkpoint procedure (`ralph/PROMPT.md`) plus
+- [x] **T03 CHECKPOINT A.** Checkpoint procedure (`ralph/PROMPT.md`) plus
   PLAN.md's extra step (production domain must be on the new build). PR
   title: "Portals: no more crashes, fast pages". After the deploy, open
   `https://dalaa-v1.vercel.app/superuser` and `/admin/all` with `curl -w

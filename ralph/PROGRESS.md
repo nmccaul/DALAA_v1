@@ -30,3 +30,11 @@ pass, newest at the bottom:
 - `loading.tsx` in `(admin)/admin`, `(admin)/admin/d/[departmentId]` and `(superuser)/superuser` render inside the shell, so the Feedback tab is there (T08b). **Also** `(admin)/loading.tsx` and `(superuser)/loading.tsx`: a segment's `loading.tsx` doesn't cover its own layout, and both portal layouts are async (guard, department list), so without these a click on "Admin portal"/"Superuser portal" still waited on the other portal's layout with nothing on screen (problem 6).
 - Browser (dev server :3001, natetest, temporary 6 s delays in the logs page, budget page, /admin/all and the admin layout, since removed): the skeleton appears within 200 ms of a sidebar click and stays until the page arrives (superuser Logs, department Budget); `/admin/all`'s first streamed chunk is the bare skeleton, before the shell. Looked at all three at 1280 and 390 (the CLI's screenshot waits for the page to settle, so the 390 shots rendered the skeleton as the page temporarily).
 - A page already prefetched or visited opens with no skeleton at all, as it should.
+
+## 2026-12-08 08:32 UTC · T03 CHECKPOINT A · done
+- Lint, typecheck and 930 tests green locally (Node 22). No migrations since the last checkpoint, so nothing to apply to production (`migrate-prod.sh` not run).
+- PR #248 "Portals: no more crashes, fast pages" opened with auto-merge. `ci-ok` passed and it merged as `1a621b0`. The production deployment for that SHA reached READY in about 1.5 minutes.
+- PLAN's extra step: about a minute after READY, `vercel inspect dalaa-v1.vercel.app` showed `url` = the new deployment (`dalaa-v1-mwtenp3oy…`, `dpl_4e55iRuycwqBRxyp7JPyyRnf1UvH`). The domain is on the new build.
+- Smoke test: `/api/health` returned `{"ok":true,"db":"up"}`, `/api/lti/jwks` returned an RSA key, and `/` returned 200 in 0.26 s. Signed out, `/superuser` took 0.42 s and `/admin/all` 0.33 s. Both now return **200 with a streamed `NEXT_REDIRECT` to `/sign-in`**, not a 307, because the T02c `loading.tsx` boundaries start the stream before the guard redirects. The browser still lands on `/sign-in`. That's expected Next behaviour, not a bug.
+- `vercel logs --since 15m --level error`: no logs found.
+- Branch `feat/portals-polish` stays checked out and has `main` pulled in.
