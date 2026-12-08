@@ -154,7 +154,8 @@ describe("LTI launch sign-in", () => {
     return row.path;
   }
 
-  const signedInAs = () => verifySession(h.jar.get(SESSION_COOKIE)?.value, SECRET, Math.floor(Date.now() / 1000));
+  const session = () => verifySession(h.jar.get(SESSION_COOKIE)?.value, SECRET, Math.floor(Date.now() / 1000));
+  const signedInAs = () => session()?.userId;
 
   it("a teacher's first launch creates the user, course and membership and sets the cookie", async () => {
     const res = await launch({ roles: TEACHER, loginId: "Teacher@Example.edu", email: "teacher@example.edu", name: "Pat Teacher" });
@@ -174,6 +175,8 @@ describe("LTI launch sign-in", () => {
     // Straight to the course: no first-launch payment step (D-057).
     expect(await landsOn(res)).toBe(`/courses/${course.id}`);
     expect(signedInAs()).toBe(user.id);
+    // A launch is a Canvas session (course pages show; ralph T04).
+    expect(session()?.origin).toBe("canvas");
     // Staff for that course without the allowlist (D-020), but not admin.
     expect(await loadActor(db, user.id)).toMatchObject({ isStaff: true, isAdmin: false });
     // A teacher's launch schedules the quiet class list sync for after the response.

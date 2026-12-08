@@ -34,6 +34,13 @@ export type Actor = {
   readonly departmentAdminOf?: readonly string[];
   /** Set while an admin views DALAA as this person (src/auth/view-as.ts): who's really looking. */
   readonly viewing?: import("@/auth/view-as").Viewing;
+  /**
+   * Where the session started (src/auth/session.ts): `canvas` or `website`.
+   * Set by `currentActor`/`realActor`; absent on an actor that didn't come
+   * from a session (tests, scripts). It only changes which pages are shown,
+   * never what someone may do.
+   */
+  readonly origin?: import("@/auth/session").SessionOrigin;
   /** On the real admin: a View as session that just ended on its own, to say so once. */
   readonly viewEnded?: import("@/auth/view-as").ViewEnded;
 };

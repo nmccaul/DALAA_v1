@@ -10,6 +10,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import type { SessionOrigin } from "@/auth/session";
 import type { Db } from "@/db/types";
 
 export const LOGIN_CODE_TTL_SECONDS = 2 * 60;
@@ -36,6 +37,14 @@ export async function pendingLoginCode(db: Db, code: string | null): Promise<Log
     [code],
   );
   return row ? { userId: row.user_id, path: row.path } : null;
+}
+
+/**
+ * Where a session opened by a code started: a portal path (`/admin…`,
+ * `/superuser…`) is the website, anything else (a course page) is Canvas.
+ */
+export function sessionOriginFor(path: string): SessionOrigin {
+  return /^\/(admin|superuser)(\/|\?|#|$)/.test(path) ? "website" : "canvas";
 }
 
 /** Spends the code: one update, so two tabs racing can't both use it. */

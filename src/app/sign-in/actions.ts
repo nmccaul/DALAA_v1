@@ -17,7 +17,7 @@ export async function passwordSignIn(form: FormData): Promise<void> {
     supabasePasswords,
   );
   if (!result.ok) redirect(`/sign-in?error=${result.reason}`);
-  await startSession(result.userId);
+  await startSession(result.userId, "website");
   // Only admins get this far (src/auth/password.ts); their dashboard is /admin.
   redirect("/admin");
 }
@@ -33,7 +33,7 @@ export async function devSignIn(form: FormData): Promise<void> {
     displayName: String(form.get("name") ?? ""),
   });
   if (!result.ok) redirect(`/sign-in?error=${result.reason}`);
-  await startSession(result.userId);
+  await startSession(result.userId, "website");
   redirect("/");
 }
 

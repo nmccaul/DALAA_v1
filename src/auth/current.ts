@@ -15,22 +15,28 @@ import { cache } from "react";
 import { db } from "@/db/client";
 import type { Actor } from "@/db/scope";
 import { loadActor } from "./admit";
-import { SESSION_COOKIE, sessionCookieOptions, sessionSecret, signSession, verifySession } from "./session";
+import { SESSION_COOKIE, sessionCookieOptions, sessionSecret, signSession, verifySession, type Session, type SessionOrigin } from "./session";
 import { endViewAs, refusedWrite, resolveViewAs, safePath, signViewAs, VIEW_AS_COOKIE, VIEW_AS_SECONDS, verifyViewAs, viewAsSecret } from "./view-as";
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const production = () => process.env.NODE_ENV === "production";
 
-/** Who the session cookie names, if it's valid; nothing read from the database. */
-export async function sessionUserId(): Promise<string | null> {
+/** Who the session cookie names and where it started, if it's valid; nothing read from the database. */
+async function currentSession(): Promise<Session | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   return verifySession(token, sessionSecret(), nowSeconds());
 }
 
-/** Who is really signed in, whoever they're viewing as. */
+export async function sessionUserId(): Promise<string | null> {
+  return (await currentSession())?.userId ?? null;
+}
+
+/** Who is really signed in, whoever they're viewing as, with where the session started. */
 export async function realActor(): Promise<Actor | null> {
-  const userId = await sessionUserId();
-  return userId ? loadActor(db(), userId) : null;
+  const session = await currentSession();
+  if (!session) return null;
+  const actor = await loadActor(db(), session.userId);
+  return actor && { ...actor, origin: session.origin };
 }
 
 /** Who the page is for: the signed-in person, or whom they're viewing as. Once per request. */
@@ -44,7 +50,8 @@ export const currentActor = cache(async (): Promise<Actor | null> => {
   if (resolved.kind === "none") return actor;
   if (resolved.kind === "ended") return { ...actor, viewEnded: resolved.ended };
 
-  const subject: Actor = { ...resolved.subject, viewing: resolved.viewing };
+  // The session's origin is the real person's: viewing as someone doesn't move it.
+  const subject: Actor = { ...resolved.subject, viewing: resolved.viewing, origin: actor.origin };
   const h = await headers();
   if (h.get("next-action")) {
     // A change while viewing: refused (R26), recorded, and back where it came from.
@@ -88,10 +95,11 @@ export async function requireActor(): Promise<Actor> {
   return actor;
 }
 
-export async function startSession(userId: string): Promise<void> {
+/** Signs `userId` in, replacing any session; `origin` is where they came in (src/auth/session.ts). */
+export async function startSession(userId: string, origin: SessionOrigin): Promise<void> {
   (await cookies()).set(
     SESSION_COOKIE,
-    signSession(userId, sessionSecret(), nowSeconds()),
+    signSession(userId, origin, sessionSecret(), nowSeconds()),
     sessionCookieOptions(production()),
   );
 }
