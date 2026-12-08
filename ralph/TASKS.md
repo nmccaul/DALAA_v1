@@ -17,7 +17,7 @@ hiding a link is never the protection.
 
 ## A. Stop the crashes and the waits
 
-- [ ] **T01 A slow query never crashes the server.** Find the database
+- [x] **T01 A slow query never crashes the server.** Find the database
   client's 25 s timeout (search `didn't answer within`) and make sure that
   when it fires, the original query's promise is still handled: no
   `Unhandled Rejection` and no process exit. Look for the same pattern
