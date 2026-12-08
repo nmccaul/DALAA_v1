@@ -11,6 +11,7 @@
  */
 
 import postgres from "postgres";
+import { QUERY_TIMEOUT_DIGEST } from "./errors";
 import type { Db } from "./types";
 import { databaseUrl } from "./url";
 
@@ -40,6 +41,8 @@ function sql(): postgres.Sql {
 }
 
 export class QueryTimeoutError extends Error {
+  /** Kept by Next in production, so the error page can say what happened (`./errors`). */
+  readonly digest = QUERY_TIMEOUT_DIGEST;
   constructor() {
     super(`The database didn't answer within ${QUERY_TIMEOUT_MS / 1000} s`);
   }
