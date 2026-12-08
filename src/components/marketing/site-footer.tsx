@@ -8,7 +8,7 @@ export function SiteFooter() {
   const links = MENU.filter((e): e is NavItem => !isGroup(e));
   return (
     <footer className="border-t border-border bg-surface">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-10 px-4 py-12 text-sm sm:px-6 md:grid-cols-[1.2fr_repeat(4,1fr)]">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-4 py-12 text-sm sm:px-6 md:grid-cols-[1.2fr_repeat(4,1fr)]">
         <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
           <Logo height={22} />
           <p className="max-w-[28ch] text-muted">AI learning activities that show how students think.</p>
@@ -39,7 +39,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted sm:px-6">&copy; {new Date().getFullYear()} dala · Dynamic AI Learning Activities</p>
+        <p className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted sm:px-6">&copy; {new Date().getFullYear()} dala · Dynamic AI Learning Activities</p>
       </div>
     </footer>
   );
