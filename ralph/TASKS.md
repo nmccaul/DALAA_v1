@@ -50,7 +50,7 @@ hiding a link is never the protection.
   shell (with the Feedback tab, T08b); browser shows it on navigation at both
   widths.
 
-- [ ] **T02 (original, kept for reference; done as T02a–c) The portal pages are fast.** Measure first. For `/superuser`,
+- **T02 (original, kept for reference; done as T02a–c, not a task) The portal pages are fast.** Measure first. For `/superuser`,
   `/admin/all`, `/admin/d/[id]` (each sidebar page), `/superuser/logs` and
   `/superuser/people`, list every query the page runs. Time each against
   production with `EXPLAIN (ANALYZE, BUFFERS)`, SELECT only, in a read-only
