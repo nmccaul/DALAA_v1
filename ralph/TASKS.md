@@ -8,63 +8,152 @@ the task line. After 3, mark it `BLOCKED: <reason>` and move on.
 
 Statuses: `[ ]` todo · `[x]` done · `[!]` blocked
 
-Every task: read `ralph/PLAN.md` first (it's the design), add tests with the
-code, check the UI in a real browser at 1280px and 390px, add a release-notes
-line when a teacher would notice. **Security rule for every task:** each new
-or moved page, route and server action calls a guard from
-`src/auth/guards.ts` first (after T02), and hiding a link is never the
-protection.
+Every task: read `ralph/PLAN.md` first (it's the design, including Nathan's
+seven reported problems), add tests with the code, check the UI in a real
+browser at 1280px and 390px, add a release-notes line when a teacher would
+notice. **Security rule for every task:** every portal page, route and
+server action keeps calling its guard from `src/auth/guards.ts` first, and
+hiding a link is never the protection.
 
-## A. Two portals and the shell
+## A. Stop the crashes and the waits
 
-- [x] **T01 The portal shell, OpenRouter-style.** New `src/components/portal-shell.tsx`: a left sidebar of grouped links (group label, Phosphor icon, label), `aria-current` on the current one (use `isCurrentTab`, `src/components/tab-match.ts`), a slot top left for a switcher, the person's name and Sign out top right, and the page in a wide main column. Below ~768px the sidebar becomes a horizontal scrolling row under the top bar, with the current link scrolled into view (like `src/components/tabs.tsx`). Design tokens from `src/app/globals.css` only. `src/app/(admin)/admin/layout.tsx` uses it in place of its header and `Tabs` row, with the same links and access rules as today (no route moves yet); keep `ViewAsBar`, the skip link and `FeedbackButton`. **Done when:** a test for the link groups and the current link (pure part); lint, typecheck, tests green; browser check of `/admin` as a super user and as a department admin at 1280 and 390 (sidebar on wide, scrolling row on phone, every page still reachable).
+- [ ] **T01 A slow query never crashes the server.** Find the database
+  client's 25 s timeout (search `didn't answer within`) and make sure that
+  when it fires, the original query's promise is still handled: no
+  `Unhandled Rejection` and no process exit. Look for the same pattern
+  anywhere else promises race a timer. Add `error.tsx` for `(admin)` and
+  `(superuser)` in DALAA's own style ("This page took too long to load" /
+  "Something went wrong", a Try again button calling `reset()`, the error's
+  digest in small text), so the black Next.js screen never shows in the
+  portals. **Done when:** a test where a query outlives the timeout produces
+  the timeout error and no unhandled rejection (use vitest's
+  `unhandledRejection` detection or a process listener in the test); the
+  error page renders in the browser (throw from a dev-only test page or a
+  temporary change, then remove it) at both widths.
 
-- [x] **T02 Guards and the superuser portal.** (1) Move `src/app/(admin)/admin/guard.ts` to `src/auth/guards.ts` with `requireSuperUser()` (the renamed `requireSuperAdmin`, 404 otherwise), `requireAdminPortal()`, and `requireDepartmentAdmin(departmentId)` (on `can(actor).manageDepartment`); update imports. (2) New route group `src/app/(superuser)/superuser/` with its own `layout.tsx` on `PortalShell` (title "Superuser · DALAA team"), checking `requireSuperUser()`. Sidebar: Overview · Logs · Feedback · Models · Departments · People · Settings (links to pages that don't exist yet are left out until their task). An "Admin portal ⇄ Superuser portal" link in both portals' top bar, super users only. (3) Move Team → `/superuser/people` (super users list; admins arrive in T07) and Settings (daily alert) → `/superuser/settings`; their actions move too and each calls `requireSuperUser()` first. `/admin/team` and `/admin/settings` redirect. (4) `src/auth/guards.test.ts`: a static scan (read the files with `fs`) that every exported async function in `src/app/(superuser)/**/actions.ts` and every exported handler in `src/app/(superuser)/**/route.ts` calls `requireSuperUser()` before anything else, and every `page.tsx` there does too; the same scan for `src/app/(admin)/admin/d/**` and `requireDepartmentAdmin(` (passes vacuously until T06). **Done when:** the guard test passes, and fails when you temporarily remove one guard (say so in PROGRESS, then restore it); a department admin gets 404 on every `/superuser` page; redirects work; browser check at both widths.
+- [ ] **T02 The portal pages are fast.** Measure first. For `/superuser`,
+  `/admin/all`, `/admin/d/[id]` (each sidebar page), `/superuser/logs` and
+  `/superuser/people`, list every query the page runs. Time each against
+  production with `EXPLAIN (ANALYZE, BUFFERS)`, SELECT only, in a read-only
+  transaction (PLAN.md, "Production data is read-only"). Write the slowest
+  ones and their times in PROGRESS. Then fix them:
+  - rewrite correlated per-row subqueries as one grouped pass (for example
+    `listTeachers`: one `group by payer_id` over `ai_calls` joined in, not
+    four subqueries per user)
+  - add indexes only where a plan shows a sequential scan that matters, as
+    an additive migration
+  - drop queries a page doesn't use (the superuser Overview still lists all
+    teachers only to count paused ones and failed keys; count those in SQL)
+  - never fire more queries at once than the pool can serve (5 in
+    production): sequence or combine them
+  
+  Add `loading.tsx` to `(admin)/admin`, `(admin)/admin/d/[departmentId]`
+  and `(superuser)/superuser`: a skeleton inside the shell, so a click on
+  "Superuser portal", the department switcher or the sidebar shows something
+  at once. **Done when:** PROGRESS has before/after times for each page's
+  slowest query, all under 500 ms on production; tests still green (PGlite
+  tests for any rewritten query, same results as before on the same
+  fixtures); the browser shows the skeleton on navigation; lint and
+  typecheck green.
 
-- [x] **T03a Feedback and Models move to the superuser portal.** (Split from T03.) Parts (1) and (2) of T03 below: the feedback inbox → `/superuser/feedback`, the model catalog → `/superuser/models`, old addresses redirect, every page and action calls `requireSuperUser()` first.
+- [ ] **T03 CHECKPOINT A.** Checkpoint procedure (`ralph/PROMPT.md`) plus
+  PLAN.md's extra step (production domain must be on the new build). PR
+  title: "Portals: no more crashes, fast pages". After the deploy, open
+  `https://dalaa-v1.vercel.app/superuser` and `/admin/all` with `curl -w
+  '%{time_total}'` while signed out (they redirect fast), and read
+  `vercel -Q ~/.vercel-dalaa logs --project dalaa-v1 --since 15m --level
+  error` for new errors. Stay on the branch and `git pull origin main`.
 
-- [x] **T03b Overview and Logs in the superuser portal.** (Split from T03.) Parts (3) and (4) of T03 below: today's `/admin` overview → `/superuser` Overview plus the open feedback count; new `/superuser/logs` with filters; `/admin/usage.csv` → `/superuser/logs/usage.csv` (redirect); the superuser home stops redirecting to People; until T06, `/admin` for a super user shows the Departments list. **Done when:** as T03.
+## B. Sign-in and where people land
 
-- [x] **T03 (split into T03a and T03b; the full description) Feedback, Models, Overview and Logs move to the superuser portal.** (1) The feedback inbox (`src/app/(teacher)/settings/feedback/` list and `[id]`, with `src/feedback/actions.ts`) → `/superuser/feedback`; `/settings/feedback*` redirects super users and 404s for everyone else; remove any link to it from the teacher side. (2) The model catalog (`src/app/(admin)/admin/models/`) → `/superuser/models`; `/admin/models` redirects. (3) Today's `/admin` overview (DALAA-wide spend, failures by model, answered by a backup, daily alert state) → `/superuser` Overview, plus a count of open feedback reports. (4) New `/superuser/logs`: the most recent 200 AI calls (time, purpose shown as a plain tool name, model, department, course, ok or error kind, tokens, cost), filters for department, model and failures only, and the CSV from `/admin/usage.csv` moved to `/superuser/logs/usage.csv` (old address redirects). Every page, route and action calls `requireSuperUser()` first. Until T06, `/admin` for a super user shows the Departments list. **Done when:** tests for the logs query (PGlite) and redirects where testable; guard test green; browser check of all four pages at both widths.
+- [ ] **T04 Sessions know where they started.** Add the origin (`canvas` or
+  `website`) inside the signed session (`src/auth/session.ts`,
+  `startSession` in `src/auth/current.ts`). Old cookies without it verify
+  as `canvas`, so nobody is signed out. LTI launch → `canvas`. `/api/lti/open`
+  → `canvas` for course paths, `website` for `/admin…` paths. `/sign-in`
+  (password and the dev login ID) → `website`. Expose it on the actor (e.g.
+  `actor.origin`). **Done when:** tests: each way in produces the right
+  origin; an old cookie verifies as `canvas`; a cookie with its origin
+  changed by hand fails verification; lint, typecheck, tests green.
 
-- [x] **T04 CHECKPOINT A.** Checkpoint procedure (`ralph/PROMPT.md`): no migrations in this section, so step 3 has nothing to apply (say so). Open the PR "Admin and superuser portals, part 1: the shell, guards, and the superuser portal", auto-merge on green CI, wait for the deploy, smoke test. Stay on the branch and `git pull origin main`.
+- [ ] **T05 Course views are Canvas-only; the website lands in the portal.**
+  With a `website` session, every teacher and student page redirects to the
+  portal home: `/superuser` for super users, `/admin` for department admins
+  (one helper, e.g. `portalHome(actor)`, used everywhere). Enforce it in one
+  place: the teacher and student layouts, or the proxy/middleware if the
+  repo has one. `/` signed in on the website → portal home. `/sign-in`:
+  - no session → the form
+  - a `canvas` session → the form, with one line "You're signed in from
+    Canvas. Sign in here to open the admin or superuser portal."
+  - a `website` session → portal home
 
-## B. Everything is a department, budgets and models
+  Signing in always replaces the session and goes to portal home. Sign out →
+  `/sign-in`. The portal top bars lose "Your courses" (course views aren't
+  on the website any more). **Done when:** tests for the redirects (a
+  website session on a course page, `/`, and `/sign-in`; a canvas session on
+  `/sign-in` sees the form); browser: sign in as natetest → `/superuser`;
+  visit `/courses` → back to `/superuser`; with a canvas session,
+  `/sign-in` shows the form and signing in lands in the portal without
+  signing out first; both widths.
 
-- [x] **T05 Everything is a department.** (Done 2026-12-07 by hand: local checksum fixed, migrated, browser check of `/admin/all`.) (attempts: 3 — code, migration and tests done and pushed in `3e3952a`; left: apply the migration to the local database and the browser check of the departments list at both widths, then mark `[x]`. Local migrate is stuck on a stale checksum for `20261204140012_course_budgets.sql`; see PROGRESS 07:45.) One new migration: `departments.kind text not null default 'standard' check (kind in ('standard','dala','personal'))`, a unique partial index so there is at most one `'dala'` per institution; create the DALAA department ("DALAA", `kind = 'dala'`) for each institution; move every course with `department_id is null` into it (`department_set_by` stays as it was); for those courses, keep their D-056 `budget_usd` as a course limit inside it (the department's dates and period apply). Auto-join in `src/departments/departments.ts` falls back to the DALAA department when neither the Canvas sub-account nor the teacher's department matches; a hand choice is never undone. Super users and the DALAA department's admins manage its budget; everything that showed "courses with no department" now shows the DALAA department. The sample departments keep working. **Done when:** tests (PGlite): the migration leaves no course without a department; a new course with no match lands in the DALAA department; a hand-chosen department survives a launch; samples still remove cleanly. Browser check of the departments list at both widths.
+- [ ] **T06 Every click shows it was heard.** The sign-in buttons (password
+  and dev login ID) show a pending state: disabled, a different color, and
+  "Signing in…". Use the shared `Button` (`src/components/ui.tsx`) if it can
+  take a pending state from `useFormStatus`; otherwise add that once there,
+  and use it for every form button in both portals (Save, Add, Remove,
+  Pause…). Check the department switcher: from any `/admin/d/<id>/…` page, a
+  super user can go back to "All departments" in one click, at both widths.
+  Nathan reported he couldn't. If it's only the slow page (T02), say so;
+  otherwise fix it, and close the menu on navigation. **Done when:** a test
+  for the pending button (React Testing Library, if the repo has it; else a
+  browser check described in PROGRESS); browser: the sign-in button visibly
+  changes on click; switcher round trip department → All departments →
+  another department works at both widths.
 
-- [x] **T06a A department's pages.** (Split from T06.) `src/app/(admin)/admin/d/[departmentId]/`: layout, Overview · Budget · Models · Teachers & courses · Admins · Changes (from the old department page, plus a change log from `budget_changes`), its own `actions.ts`, each page and action calling `requireDepartmentAdmin(departmentId)` first; the sidebar shows the department's pages; the super user banner; `/admin/departments/<id>` redirects to `/admin/d/<id>`.
+## C. What belongs where
 
-- [x] **T06b Switcher, `/admin` home, All departments, the other redirects.** (Split from T06.) The rest of T06 below: the department switcher top left of `PortalShell`; `/admin` goes to the only department, `/admin/all` for super users (the old Departments list, with spend and budget bars), or a short list for admins of several; `/admin/departments`, `/admin/teachers/*`, `/admin/courses` redirect to the new addresses. Browser check as a department admin too (`ralph.t04` made admin of a sample department), at both widths; a department admin gets 404 on another department's `/admin/d/<id>`.
+- [ ] **T07 Two portals, plainly.** Replace the text links between portals
+  with a clear two-part switch in the top bar for super users: `Admin portal
+  | Superuser portal`, with the current one highlighted (`aria-current`).
+  Department admins see neither (they only have the admin portal). Each
+  portal's home gets one sentence under its title saying what it's for:
+  - Admin: "AI budgets, models and usage for each department. You're seeing
+    this as a super user: every department."
+  - Superuser: "The DALAA team's tools: feedback, people, departments, the
+    model list and logs."
 
-- [x] **T06 (split into T06a and T06b; the full description) The admin portal by department.** Routes `src/app/(admin)/admin/d/[departmentId]/`: Overview · Budget · Models · Teachers & courses · Admins · Changes (move the content of today's `departments/[departmentId]/page.tsx` panels into these; Models here is the department's pick as today, T10 adds warnings). Every page and action calls `requireDepartmentAdmin(departmentId)` first; queries stay scoped (`departmentsForAdmin`). Department switcher top left of `PortalShell`: a department admin sees theirs; a super user sees "All departments" (`/admin/all`: every department with spend and budget bar, the old Departments list) and each department. `/admin` goes to the only department, or `/admin/all` for super users, or a short list for admins of several. A super user inside a department sees the banner "You're acting as an admin of <name>. Changes are logged under your name." Old `/admin/departments/*`, `/admin/teachers/*`, `/admin/courses` redirect to the new addresses. **Done when:** the guard test covers `admin/d/**` and passes; tests that a department admin is refused (page 404, action `NotAllowedError`) for another department; browser check as super user and as a department admin at both widths.
+  The superuser Overview gains a "Departments" panel: each department's spend
+  this period and budget bar (reuse `BudgetBar` from `src/components`),
+  linking to `/admin/d/<id>`, and "See all in the admin portal". Keep it to
+  one query (T02's speed target). **Done when:** browser at both widths as a
+  super user (switch both ways, current one highlighted) and as a department
+  admin (no switch); tests for the panel's query; release note not needed
+  (admins only).
 
-- [x] **T07a Admins on People.** (Split from T07.) Part (1) of T07 below, plus the audit: `/superuser/people` lists every department admin with a tick box per department (DALAA's first) and adds an admin by login ID or email; ticks write `department_members` (`role = 'admin'`); every add and removal writes `audit_events` (new migration widening its `kind` check for T07a and T07b); the admin portal's Admins page only lists admins.
+- [ ] **T08 Feedback inbox out of Canvas.** On the course Help tab
+  (`src/app/(teacher)/courses/[courseId]/help/page.tsx`), super users no
+  longer see "Everyone's feedback" or the Mine/Everyone toggle: everyone sees
+  "Your feedback" (their own reports), as teachers do. Super users get one
+  extra line: "Open the feedback inbox ↗" (new tab, `/superuser/feedback`).
+  Remove `listEveryonesReports` if nothing else uses it. Check the rest of
+  the teacher side for other places that show other people's feedback
+  (Settings, notices, the course page) and remove them the same way.
+  Teachers keep the yellow Feedback tab, "Give feedback" and "Your
+  feedback". **Done when:** a test that the Help page's report list for a
+  super user is their own only; browser check of Help in an iframe and
+  directly as natetest at both widths.
 
-- [x] **T07b1 The Departments page.** (Split from T07b.) `/superuser/departments`: every department with its kind, admins, courses, own key and paused state; create, rename and Canvas sub-account, own key allowed, pause and unpause with a reason; sidebar link; "Add a department" and "Department details" leave the admin portal (`/admin/all`, a department's Overview). Each change audited (`department_created`, `department_changed`, `department_paused`, `department_unpaused`). **Done when:** tests (PGlite) for each change and its audit row, refused for a department admin; guard scan green; browser check at both widths.
+- [ ] **T09 Walk through Nathan's seven problems.** As natetest (super user)
+  and as a temporary sample department admin, locally at 1280 and 390,
+  repeat each problem from PLAN.md's list and write in PROGRESS, one line
+  each, whether it's fixed and how you checked. Fix any small leftover in
+  this pass; split out anything bigger as T09a, T09b…. Remove the temporary
+  admin afterwards. **Done when:** all seven lines in PROGRESS say fixed, or
+  name the follow-up task.
 
-- [x] **T07b2 Move courses and Make self-governing.** (Split from T07b.) On `/superuser/departments`: move courses between departments (`department_courses_moved`), and **Make self-governing** for a teacher (a `kind = 'personal'` department named for them, them as teacher and admin, their courses moved in; `self_governing`). **Done when:** tests: Make self-governing moves the courses and makes them admin, audited; moving courses audited and refused for non-super users. Browser check at both widths.
-
-- [x] **T07b (split into T07b1 and T07b2; the full description) Departments in the superuser portal.** (Split from T07.) Part (2) of T07 below: `/superuser/departments` (create, rename, Canvas sub-account, own key allowed, move courses, pause/unpause with a reason, Make self-governing), sidebar link, the same controls removed from the admin portal, each change audited with the kinds T07a's migration already allows (`department_created`, `department_changed`, `department_paused`, `department_unpaused`, `department_courses_moved`, `self_governing`). **Done when:** as T07 for these parts.
-
-- [x] **T07 (split into T07a and T07b; the full description) People and Departments in the superuser portal.** (1) `/superuser/people`: super users (from T02) and admins: for each person who administers anything, tick boxes for every department (DALAA department included); add an admin by login ID or email. Ticks write `department_members` with `role = 'admin'`. (2) `/superuser/departments`: create, rename, Canvas sub-account, own key allowed, move courses, pause and unpause (with a reason; this sets `departments.paused_at`), and **Make self-governing** for a teacher: a new `kind = 'personal'` department named for them, them as its teacher and admin, their courses moved in. Remove the same controls from the admin portal where only super users should have them. Every change is written to the audit table from `db/migrations/20261204054904_view_as.sql` (read it for its columns; add a new migration only if its `check` doesn't allow the new kinds of entry). **Done when:** tests: ticks add and remove admin rows and are refused for non-super users; Make self-governing moves the courses and makes them admin; audit rows are written. Browser check at both widths.
-
-- [x] **T08 Budget period and hard stop.** Migration: `departments.budget_period text not null default 'term' check (budget_period in ('week','month','term'))` and `departments.budget_hard_stop boolean not null default false`. `departmentBudgets` / `courseBudgets` (`src/departments/budget.ts`) count spending in the current window: week from Monday 00:00, month from the 1st, both in `CAP_TIME_ZONE`; term between `budget_starts` and `budget_ends`. Course limits follow their department's period. The Budget page form (`budget-forms.tsx`): period (Week · Month · Term, dates only for Term), amount, warning %, and "Stop AI when the budget is spent" with the warning "Students in the middle of a chat will be cut off until the budget resets or is raised." Changes logged in `budget_changes`. **Done when:** tests for the three windows at their edges (Sunday 23:59 vs Monday 00:00 Denver, the 1st, term dates) and for the form's validation; browser check at both widths.
-
-- [x] **T09 AI stops when it should.** Replace `aiPaused` (`src/ai/billing.ts`) with `aiBlocked(db, courseId)` returning `null` or a reason: `teacher-paused`, `department-paused` (**new**: `departments.paused_at` isn't checked anywhere today), or `budget-spent` (only when the course's department has `budget_hard_stop` and its budget, or the course's own limit, is spent in the current window; skip the sum when the hard stop is off). `src/ai/call.ts` throws `AiPausedError` carrying the reason; every caller that catches it keeps working. Students see a plain message per reason through the existing path (`src/tools/study-chat/chat.ts`, `AI_PAUSED`); a blocked turn costs them nothing. Teacher notices (`courseBudgetNotice`, `budgetMessage` in `src/ai/costs.ts`) say when the hard stop has cut AI off, and who to ask. **Done when:** tests: each reason blocks a call; hard stop off never blocks; raising the budget unblocks; a student's blocked turn is not counted. Browser check of the teacher notice at both widths.
-
-- [x] **T10a Cautions and the warned picker.** (Split from T10.) The migration, writing and clearing a caution on `/superuser/models`, and the picker's warnings with the tick, checked on the server.
-
-- [x] **T10b The per-tool models table.** (Split from T10.) On `/admin/d/[id]/models`, above the picker: each tool and the model it uses, with price per million tokens and this department's 30-day cost by purpose (`spendSummary`, `src/ai/usage.ts`). **Map purposes from the code, not the PLAN:** drafting (`draft.ts`, `suggest.ts`) uses the grading pick (`graderModel()`), not the chat pick. **Done when:** a test that the per-tool table maps purposes correctly; browser check at both widths.
-
-- [x] **T10 (split into T10a and T10b; the full description; mark `[x]` with T10b) Models: cautions and the warned picker.** Migration `ai_models.caution text check (caution <> '')`. `/superuser/models`: write or clear a caution per model (e.g. "Too weak for grading: scores drift"). Admin portal Models (`/admin/d/[id]/models`): a table of each tool and the model it uses (student chat, practice run, drafting, Insights → the chat pick; grading → the grading pick; dictation fixed), with price per million tokens and this department's 30-day cost by purpose (`spendSummary`, `src/ai/usage.ts`). The picker (`setDepartmentModels`, `pickableModels` in `src/departments/models.ts`) shows the caution, or "Cheaper than DALAA's default; replies may be weaker" when the pick's price is below the default's; saving such a pick needs the tick "I understand students may get weaker replies" (checked on the server too). Logged as today. **Done when:** tests: a cautioned pick without the tick is refused; with it, saved and logged; the per-tool table maps purposes correctly. Browser check at both widths.
-
-- [x] **T11a Read-only AI and usage, Open admin portal, daily limit to Activity defaults.** (Split from T11.) Items (1), (2) and (4) of T11, with the release note. `src/departments/course-ai.ts` (`courseAi`, `adminPortalCode`), tests in `course-ai.test.ts`.
-- [x] **T11b Remove the teacher's money controls.** (Split from T11.) Item (3) of T11: remove the first-launch payment step (`src/lti/launch.ts`, `?welcome`), the weekly limit form and credit balance (`src/components/preferences/`), `payForCourse` (its page action is already gone) and its tests, the credit banner/notices that point teachers to DALAA preferences for credit, and "Add credit" / "Credit history" on `/superuser/teachers/<id>`. `PayChoice` stays only when `own_key_allowed`. Keep the tables. **Done when:** test: no welcome redirect on a first launch; lint, typecheck, tests green; browser check of DALAA preferences and the superuser teacher page at both widths.
-- [x] **T11 (split into T11a and T11b; the full description; mark `[x]` with T11b) Teachers in Canvas see usage, change nothing.** (1) Setup › "AI and usage" (`src/app/(teacher)/courses/[courseId]/setup/ai/page.tsx`) is read-only: this course's spend (`courseCosts`, `SpendPanels`), its department's budget bar and period, "Managed by <admin names>", and **Open admin portal** when the teacher administers the course's department (self-governing included), else "Ask <admin> to change the budget or models." (2) The button opens a new tab through a one-time code: reuse `src/lti/handoff.ts` and `/api/lti/open` with the path `/admin/d/<id>`, so the session starts first-party outside Canvas's frame; only for a teacher who is that department's admin (checked on the server). (3) Remove: the first-launch payment step (`src/lti/launch.ts`, `?welcome`), the weekly limit form and credit balance (`src/components/preferences/`), `payForCourse` and its action, and "Add credit" / "Credit history" on the super user's teacher page. `PayChoice` stays only when `own_key_allowed`. Keep the tables. (4) The daily message limit per student moves to Activity defaults. Release note. **Done when:** tests: no welcome redirect on a first launch; the handoff refuses a teacher who isn't the department's admin; the daily limit saves from Activity defaults. Browser check of the page in an iframe and directly at both widths.
-
-- [x] **T12 Latency in the logs.** Migration `ai_calls.latency_ms integer check (latency_ms >= 0)`, recorded in `src/ai/call.ts` for every call (NULL when unknown, never 0). `/superuser/logs` shows it, and the Overview shows the median and 95th percentile latency per model over 24 hours. **Done when:** tests: latency recorded for a mocked call, NULL kept as NULL; browser check.
-
-- [x] **T13 Write it down.** D-057 in `docs/DECISIONS.md` (with its index row): the four experiences, the two portals and their guards, everything is a department (DALAA and personal departments), budget periods and the optional hard stop, admins' model picks with cautions, teachers read-only in Canvas, feedback in the superuser portal; name exactly which parts of D-049, D-053 and D-056 it supersedes (dated bullets under those too). Update `docs/ROADMAP.md`, the "outside Canvas" line in `CLAUDE.md` (`/admin` and `/superuser`), and `README.md` / `AGENTS.md` where they describe `/admin`. **Done when:** docs only; lint, typecheck, tests green.
-
-- [!] **T14 CHECKPOINT B (final).** BLOCKED: needs Nathan — review and merge the PR (#236), then apply migrations. Everything green and pushed. **Do not run `scripts/migrate-prod.sh`, do not merge, do not turn on auto-merge** (T05 moves data, and Nathan reviews this overhaul first). Open the PR "Admin and superuser portals, part 2: everything is a department, budgets, models, teachers read-only (D-057)" with a body listing every migration and what it changes, and a short "what to check" list. Mark this task `[!] BLOCKED: needs Nathan — review and merge the PR, then apply migrations`, add a PROGRESS entry, then write `DONE` to `ralph/STATUS`.
+- [ ] **T10 CHECKPOINT B (final).** Checkpoint procedure plus PLAN.md's
+  extra step. PR title: "Portals: sign-in lands in the portal, course views
+  stay in Canvas, clearer switch, feedback inbox out of Canvas". Body: what
+  changed for super users, department admins and teachers, and Nathan's
+  seven problems with their status. After the deploy, read production's
+  error log for the last 15 minutes. Then write `DONE` to `ralph/STATUS`.
