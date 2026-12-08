@@ -121,7 +121,7 @@ Only once the pilot proves the product.
 |---|---|---|
 | Other institutions | Several Canvas registrations, per-school settings and approved models | #30, #66, #67 |
 | LTI extras | Canvas group sync | #2 |
-| Other LMSs | An LMS-neutral layer over LTI | #68 |
+| Other LMSs | Blackboard, Moodle, Brightspace, Schoology, Sakai, Open LMS (listed "Coming soon" on the public site, D-059). Four pieces: each platform's own endpoints in `lti_platforms` (not Canvas paths from env), LTI Dynamic Registration, standard claims instead of `$Canvas.*` custom fields (department from something other than the Canvas account), and LMS-neutral wording. The Canvas REST features (importing Pages and Files, creating assignments) stay Canvas-only. Moodle first: it runs locally for free | #68 |
 
 ---
 

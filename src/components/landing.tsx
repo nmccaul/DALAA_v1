@@ -1,43 +1,19 @@
 /**
  * The public home page, for anyone not signed in (D-051). Teachers and
  * students never need it: they arrive through Canvas (D-047). It says what
- * DALAA is, books a walkthrough, and has the DALAA team's sign-in.
+ * DALAA is and books a walkthrough. The header, footer and the pages behind
+ * the menu are the public site (src/components/marketing, D-059).
  *
  * Copy comes from docs/strategy/positioning.md. Rules for this page: no
  * statistics we can't cite, no claim of BYU approval, and real product
  * screenshots only (public/landing; retake them when the UI changes).
  */
 
-import Image from "next/image";
-import Link from "next/link";
-import { Logo } from "@/components/logo";
+import { Shot, Walkthrough } from "@/components/marketing/page-blocks";
+import { SiteFooter } from "@/components/marketing/site-footer";
+import { SiteHeader } from "@/components/marketing/site-header";
 import { buttonStyles } from "@/components/ui";
 import { isLive, TOOLS } from "@/tools/catalog";
-
-const WALKTHROUGH_URL = "https://calendly.com/nathanmccauley10/30min";
-
-function Walkthrough({ className = "" }: { className?: string }) {
-  return (
-    <a href={WALKTHROUGH_URL} target="_blank" rel="noreferrer" className={`${buttonStyles.primary} ${className}`}>
-      Book a walkthrough
-    </a>
-  );
-}
-
-/** A real screenshot of the app (public/landing). */
-function Shot({ name, alt, width, height, priority = false }: { name: string; alt: string; width: number; height: number; priority?: boolean }) {
-  return (
-    <Image
-      src={`/landing/${name}.png`}
-      alt={alt}
-      width={width}
-      height={height}
-      priority={priority}
-      sizes="(min-width: 1024px) 36rem, 100vw"
-      className="w-full rounded-panel border border-border shadow-[0_24px_60px_-24px_rgb(13_16_42/0.25)]"
-    />
-  );
-}
 
 const QUADRANTS = [
   { row: "Non-technical classes", col: "Prohibit AI", text: "AI detectors and proctoring. An arms race that treats AI only as cheating." },
@@ -64,25 +40,7 @@ const STEPS: [string, string][] = [
 export function Landing() {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 border-b border-border bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-          <Link href="/" aria-label="DALAA home" className="shrink-0">
-            <Logo />
-          </Link>
-          <nav aria-label="Page" className="hidden items-center gap-6 text-sm text-muted md:flex">
-            <a href="#tools" className="hover:text-text">Tools</a>
-            <a href="#how" className="hover:text-text">How it works</a>
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <Link href="/sign-in" className="whitespace-nowrap rounded-control px-3 py-2 text-sm font-medium text-muted hover:text-text">
-              Team sign-in
-            </Link>
-            <span className="hidden sm:block">
-              <Walkthrough />
-            </span>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main id="main">
         {/* Hero */}
@@ -103,7 +61,7 @@ export function Landing() {
               </a>
             </div>
           </div>
-          <Shot name="chat" alt="A student in a Study Chat, explaining a reading to the AI" width={1200} height={750} priority />
+          <Shot name="chat" alt="A student in a Study Chat, explaining a reading to the AI" priority />
         </section>
 
         {/* The problem and the gap */}
@@ -188,7 +146,7 @@ export function Landing() {
         {/* Teachers and students */}
         <section className="border-y border-border bg-surface">
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2">
-            <Shot name="results" alt="A teacher's results for a Study Chat, with each student's grade" width={1200} height={750} />
+            <Shot name="results" alt="A teacher's results for a Study Chat, with each student's grade" />
             <div className="flex min-w-0 flex-col gap-8">
               <div className="flex flex-col gap-4">
                 <h2 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">See how your class thinks.</h2>
@@ -216,8 +174,8 @@ export function Landing() {
               Inside the course you already teach.
             </h2>
             <p className="max-w-[46ch] text-muted">
-              DALAA is a Canvas app (LTI 1.3). There&apos;s nothing separate for students to sign up for or for you to
-              keep in sync.
+              DALAA works inside Canvas, built on LTI 1.3 Advantage, the standard Blackboard, Moodle and Brightspace
+              also use. There&apos;s nothing separate for students to sign up for or for you to keep in sync.
             </p>
             <p className="max-w-[46ch] text-muted">
               <strong className="font-medium text-text">AI costs in plain view.</strong> Each course shows what its AI has
@@ -252,15 +210,7 @@ export function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted sm:px-6">
-          <Logo height={22} />
-          <span className="flex flex-wrap items-center gap-4">
-            <Link href="/sign-in" className="hover:text-text">DALAA team sign-in</Link>
-            <span>&copy; {new Date().getFullYear()} DALAA</span>
-          </span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
