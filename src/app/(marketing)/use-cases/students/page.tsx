@@ -20,7 +20,7 @@ export default function StudentsPage() {
         title="Built for learning, not for answers."
         items={[
           { title: "It asks back", body: "The AI questions, pushes back and asks students to explain, instead of handing over answers." },
-          { title: "Nothing new to learn", body: "Students open DALAA from their course. No new account or password." },
+          { title: "Nothing new to learn", body: "Students open dala from their course. No new account or password." },
           { title: "Fair, visible grading", body: "Students see how they were graded, with the parts of their work that counted, and can ask for a review." },
         ]}
       />

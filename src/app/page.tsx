@@ -18,7 +18,7 @@ import { signOut } from "./sign-in/actions";
 import { can } from "@/auth/access";
 
 export const metadata: Metadata = {
-  title: { absolute: "DALAA" },
+  title: { absolute: "dala: Dynamic AI Learning Activities" },
 };
 
 const pointsFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });

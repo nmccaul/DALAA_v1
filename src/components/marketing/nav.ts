@@ -1,7 +1,7 @@
 /**
- * The public site's menu (D-059): the header's dropdowns, the footer's link
- * columns and the tests all read it from here. Anything not built yet says
- * "Coming soon"; Canvas is the one LMS DALAA works in today.
+ * The public site's menu (D-059, D-060): the header's panels, the footer's
+ * link columns and the tests all read it from here. Anything not built yet
+ * says "Coming soon"; Canvas is the one LMS dala works in today.
  */
 
 import {
@@ -9,91 +9,117 @@ import {
   Buildings,
   ChalkboardTeacher,
   ChartBar,
-  ChatsCircle,
   CheckSquareOffset,
   CurrencyDollar,
   Student,
 } from "@phosphor-icons/react/dist/ssr";
 import type { ComponentType } from "react";
+import { isLive, TOOLS } from "@/tools/catalog";
 
 export const WALKTHROUGH_URL = "https://calendly.com/nathanmccauley10/30min";
 
 type Icon = ComponentType<{ size?: number; weight?: "regular" | "duotone"; "aria-hidden"?: boolean; className?: string }>;
 
-export type NavItem = { label: string; href: string; description?: string; icon?: Icon; soon?: boolean };
-export type NavGroup = { label: string; items: NavItem[]; note?: string };
+export type NavItem = {
+  label: string;
+  href: string;
+  description?: string;
+  icon?: Icon;
+  /** A file in public/integrations, shown instead of an icon. */
+  logo?: string;
+  soon?: boolean;
+};
+export type Cta = { label: string; href: string; external?: boolean };
+export type NavSection = { label: string; items: NavItem[] };
+export type NavGroup = {
+  label: string;
+  /** The panel's left column: what this part of dala is, with one button. */
+  intro?: { title: string; body: string; cta: Cta };
+  sections: NavSection[];
+  /** "logos": a grid of logo + name, like a wall of platforms. */
+  layout?: "list" | "logos";
+  /** A full-width button under the panel. */
+  footerCta?: Cta;
+};
 export type NavEntry = NavGroup | NavItem;
 
-export const isGroup = (e: NavEntry): e is NavGroup => "items" in e;
+export const isGroup = (e: NavEntry): e is NavGroup => "sections" in e;
+export const groupItems = (g: NavGroup): NavItem[] => g.sections.flatMap((s) => s.items);
 
 export const PRODUCT: NavGroup = {
   label: "Product",
-  items: [
+  intro: {
+    title: "AI activities for every course",
+    body: "Activities, grading, class insights and AI budgets in one home inside the course you already teach, so nothing new is bolted onto your day.",
+    cta: { label: "How it works", href: "/tour" },
+  },
+  sections: [
     {
       label: "Activities",
-      href: "/product/activities",
-      description: "Study Chat, Oral Assessment and Defend Your Work",
-      icon: ChatsCircle,
+      items: TOOLS.filter((t) => t.slug !== "quizzer").map((t) => ({
+        label: t.name,
+        href: `/product/activities#${t.slug}`,
+        soon: !isLive(t),
+      })),
     },
     {
-      label: "Autograder",
-      href: "/product/autograder",
-      description: "Grades against your rubric, with the evidence",
-      icon: CheckSquareOffset,
-    },
-    {
-      label: "Class Insights",
-      href: "/product/insights",
-      description: "What your class understood and where it got stuck",
-      icon: ChartBar,
-    },
-    {
-      label: "Cost Tracking & Models",
-      href: "/product/costs",
-      description: "AI budgets per department and course, and which models run",
-      icon: CurrencyDollar,
+      label: "Features",
+      items: [
+        { label: "Autograder", href: "/product/autograder", icon: CheckSquareOffset },
+        { label: "Class Insights", href: "/product/insights", icon: ChartBar },
+        { label: "Cost Tracking & Models", href: "/product/costs", icon: CurrencyDollar },
+      ],
     },
   ],
 };
 
-export type Lms = { name: string; slug: string; live: boolean };
+/** `logo`: a file in public/integrations. Canvas and Moodle from Simple Icons (CC0); Blackboard, D2L and Sakai from their own sites; Schoology and Open LMS are lettered tiles until we have theirs. */
+export type Lms = { name: string; slug: string; live: boolean; logo?: string };
 
 /** Canvas works today; the rest speak LTI 1.3 Advantage too and are next (docs/ROADMAP.md). */
 export const LMSES: readonly Lms[] = [
-  { name: "Canvas", slug: "canvas", live: true },
-  { name: "Blackboard Learn", slug: "blackboard", live: false },
-  { name: "Moodle", slug: "moodle", live: false },
+  { name: "Canvas by Instructure", slug: "canvas", live: true },
   { name: "D2L Brightspace", slug: "brightspace", live: false },
+  { name: "Moodle", slug: "moodle", live: false },
+  { name: "Blackboard", slug: "blackboard", live: false },
   { name: "Schoology", slug: "schoology", live: false },
-  { name: "Sakai", slug: "sakai", live: false },
+  { name: "Sakai", slug: "sakai", live: false, logo: "sakai.png" },
   { name: "Open LMS", slug: "open-lms", live: false },
 ];
 
+export const lmsLogo = (l: Lms) => `/integrations/${l.logo ?? `${l.slug}.svg`}`;
+
 export const INTEGRATIONS: NavGroup = {
   label: "Integrations",
-  items: LMSES.map((l) => ({
-    label: l.name,
-    href: `/integrations#${l.slug}`,
-    description: l.live ? "Works inside your Canvas courses" : undefined,
-    soon: !l.live,
-  })),
-  note: "Built on LTI 1.3 Advantage. Using another LMS? Talk to us.",
+  layout: "logos",
+  sections: [
+    {
+      label: "Featured",
+      items: LMSES.map((l) => ({ label: l.name, href: `/integrations#${l.slug}`, logo: lmsLogo(l), soon: !l.live })),
+    },
+  ],
+  footerCta: { label: "See all integrations", href: "/integrations" },
 };
 
 export const USE_CASES: NavGroup = {
   label: "Use Cases",
-  items: [
-    { label: "For students", href: "/use-cases/students", description: "AI as a sparring partner, not a shortcut", icon: Student },
-    { label: "For teachers", href: "/use-cases/teachers", description: "See how each student thinks, inside Canvas", icon: ChalkboardTeacher },
-    { label: "For departments", href: "/use-cases/departments", description: "Budgets, models and oversight in one place", icon: Buildings },
+  intro: {
+    title: "Who dala is for",
+    body: "Students practise thinking with AI, teachers see how each one thinks, and departments keep AI costs in hand.",
+    cta: { label: "Book a walkthrough", href: WALKTHROUGH_URL, external: true },
+  },
+  sections: [
+    {
+      label: "Use cases",
+      items: [
+        { label: "For students", href: "/use-cases/students", icon: Student },
+        { label: "For teachers", href: "/use-cases/teachers", icon: ChalkboardTeacher },
+        { label: "For departments", href: "/use-cases/departments", icon: Buildings },
+      ],
+    },
   ],
 };
 
-export const STORIES: NavItem = {
-  label: "Institution Stories",
-  href: "/stories",
-  description: "Who's using DALAA",
-  icon: BookOpenText,
-};
+export const STORIES: NavItem = { label: "Institution Stories", href: "/stories", icon: BookOpenText };
 
 export const MENU: readonly NavEntry[] = [PRODUCT, INTEGRATIONS, STORIES, USE_CASES];

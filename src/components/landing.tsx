@@ -1,7 +1,7 @@
 /**
  * The public home page, for anyone not signed in (D-051). Teachers and
  * students never need it: they arrive through Canvas (D-047). It says what
- * DALAA is and books a walkthrough. The header, footer and the pages behind
+ * dala is and books a walkthrough. The header, footer and the pages behind
  * the menu are the public site (src/components/marketing, D-059).
  *
  * Copy comes from docs/strategy/positioning.md. Rules for this page: no
@@ -24,12 +24,12 @@ const QUADRANTS = [
 
 const STEPS: [string, string][] = [
   [
-    "Add DALAA to Canvas",
+    "Add dala to Canvas",
     "Your Canvas admin installs it once. It appears in each course's menu, and Canvas signs teachers and students in. No new accounts or passwords.",
   ],
   [
     "Make an activity",
-    "Open DALAA from your course, pick a tool and give it your reading or case. DALAA drafts the activity for you to edit, then you add it to a module or an assignment.",
+    "Open dala from your course, pick a tool and give it your reading or case. dala drafts the activity for you to edit, then you add it to a module or an assignment.",
   ],
   [
     "Grade with evidence",
@@ -39,14 +39,14 @@ const STEPS: [string, string][] = [
 
 export function Landing() {
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="site flex flex-1 flex-col">
       <SiteHeader />
 
       <main id="main">
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-16 pb-20 sm:px-6 md:pt-24 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-6">
-            <p className="text-sm font-medium text-accent-text">Piloting with BYU instructors, Winter 2027</p>
+            <p className="text-sm font-medium text-accent-text">Dynamic AI Learning Activities · Piloting with BYU instructors, Winter 2027</p>
             <h1 className="font-display text-4xl leading-[1.08] font-semibold tracking-tight text-balance md:text-5xl">
               AI learning activities that show how students think.
             </h1>
@@ -78,7 +78,7 @@ export function Landing() {
               <p className="max-w-[60ch] text-muted">
                 Classes that ban AI have detectors and proctoring. Technical classes that allow it have real tools. But
                 a history, business or writing class that allows AI has little more than &ldquo;tell us how you used
-                it.&rdquo; That&apos;s the gap DALAA fills.
+                it.&rdquo; That&apos;s the gap dala fills.
               </p>
             </div>
             <div role="table" aria-label="Where AI tools exist today" className="grid min-w-0 grid-cols-[auto_1fr_1fr] gap-2 text-sm">
@@ -99,7 +99,7 @@ export function Landing() {
                         q.dalaa ? "border-2 border-accent bg-accent-soft" : "border border-border bg-bg"
                       }`}
                     >
-                      {q.dalaa && <span className="font-display text-base font-semibold text-accent-text">DALAA</span>}
+                      {q.dalaa && <span className="font-display text-base font-semibold text-accent-text">dala</span>}
                       <span className={q.dalaa ? "text-text" : "text-muted"}>{q.text}</span>
                     </div>
                   ))}
@@ -174,7 +174,7 @@ export function Landing() {
               Inside the course you already teach.
             </h2>
             <p className="max-w-[46ch] text-muted">
-              DALAA works inside Canvas, built on LTI 1.3 Advantage, the standard Blackboard, Moodle and Brightspace
+              dala works inside Canvas, built on LTI 1.3 Advantage, the standard Blackboard, Moodle and Brightspace
               also use. There&apos;s nothing separate for students to sign up for or for you to keep in sync.
             </p>
             <p className="max-w-[46ch] text-muted">
@@ -200,7 +200,7 @@ export function Landing() {
         {/* Call to action */}
         <section className="border-t border-border bg-surface">
           <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 sm:px-6">
-            <h2 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">Want DALAA in your class?</h2>
+            <h2 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">Want dala in your class?</h2>
             <p className="max-w-[55ch] text-muted">
               We&apos;re working with a small group of instructors for Winter 2027. Book a walkthrough and we&apos;ll set up
               a course with you.

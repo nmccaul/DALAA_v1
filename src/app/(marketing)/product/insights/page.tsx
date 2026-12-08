@@ -8,7 +8,7 @@ export default function InsightsPage() {
     <>
       <Hero eyebrow="Class Insights" title="Walk into class knowing where students got stuck.">
         <p>
-          DALAA reads every finished conversation on an activity and tells you what the class found confusing, what it
+          dala reads every finished conversation on an activity and tells you what the class found confusing, what it
           did well, what it asked, and what to raise in your next class.
         </p>
       </Hero>

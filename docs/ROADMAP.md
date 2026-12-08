@@ -38,6 +38,8 @@ built when the pilot shows a need.*
 A pilot teacher uses it in the test Canvas and files feedback. Fixes ship in
 small PRs and overnight batches (`ralph/`).
 
+- [ ] **Rename DALAA → dala inside the app** (D-060): page titles, headings, help, emails and the teacher sidebar's mark. The public site already says dala.
+
 ### Data safety follow-ups (database audit 2026-12-07, D-058)
 
 Done: no test sign-in on the live site (#240), deleted activities restorable

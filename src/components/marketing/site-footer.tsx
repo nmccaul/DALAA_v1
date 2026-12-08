@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { isGroup, MENU, WALKTHROUGH_URL, type NavItem } from "./nav";
+import { groupItems, isGroup, MENU, WALKTHROUGH_URL, type NavItem } from "./nav";
 
-/** The public site's footer (D-059): the menu as link columns, and the DALAA team's sign-in. */
+/** The public site's footer (D-059): the menu as link columns, and the sign-in for the dala team and department admins. */
 export function SiteFooter() {
   const groups = MENU.filter(isGroup);
   const links = MENU.filter((e): e is NavItem => !isGroup(e));
@@ -16,7 +16,7 @@ export function SiteFooter() {
         {groups.map((g) => (
           <div key={g.label} className="flex flex-col gap-2">
             <p className="font-medium">{g.label}</p>
-            {g.items.map((item) => (
+            {groupItems(g).map((item) => (
               <Link key={item.href} href={item.href} className="text-muted hover:text-text">
                 {item.label}
                 {item.soon && <span className="sr-only"> (coming soon)</span>}
@@ -25,7 +25,7 @@ export function SiteFooter() {
           </div>
         ))}
         <div className="flex flex-col gap-2">
-          <p className="font-medium">DALAA</p>
+          <p className="font-medium">dala</p>
           {links.map((item) => (
             <Link key={item.href} href={item.href} className="text-muted hover:text-text">
               {item.label}
@@ -39,7 +39,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted sm:px-6">&copy; {new Date().getFullYear()} DALAA</p>
+        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted sm:px-6">&copy; {new Date().getFullYear()} dala · Dynamic AI Learning Activities</p>
       </div>
     </footer>
   );

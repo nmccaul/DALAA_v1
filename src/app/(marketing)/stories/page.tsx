@@ -9,7 +9,7 @@ export default function StoriesPage() {
     <>
       <Hero eyebrow="Institution Stories" title="Our first stories are being written now.">
         <p>
-          DALAA is piloting with BYU instructors in Winter 2027. When they&apos;ve taught with it, their stories will be
+          dala is piloting with BYU instructors in Winter 2027. When they&apos;ve taught with it, their stories will be
           here, in their own words.
         </p>
       </Hero>
@@ -18,7 +18,7 @@ export default function StoriesPage() {
         intro="We're working with a small group of instructors and departments. Pilot partners get:"
         items={[
           { title: "Setup with us", body: "We set up your first course and activity with you, using material you already have." },
-          { title: "A direct line", body: "Feedback goes straight to the people building DALAA, and shapes what comes next." },
+          { title: "A direct line", body: "Feedback goes straight to the people building dala, and shapes what comes next." },
           { title: "Early tools", body: "First access to new activities, like Oral Assessment and Defend Your Work, as they're ready." },
         ]}
       />
