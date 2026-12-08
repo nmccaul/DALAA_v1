@@ -31,7 +31,26 @@ hiding a link is never the protection.
   error page renders in the browser (throw from a dev-only test page or a
   temporary change, then remove it) at both widths.
 
-- [ ] **T02 The portal pages are fast.** Measure first. For `/superuser`,
+- [x] **T02a Measure, and cut the Overview's queries.** (Split from T02.)
+  `npm run profile-portals [-- --prod]` times every query of `/superuser`,
+  `/admin/all` and `/admin/d/[id]` read-only; `listTeachers` and
+  `spendSummary` rewritten as grouped passes; the Overview runs in two
+  batches of at most five. Times in PROGRESS.
+
+- [ ] **T02b The rest of the portal pages, measured.** Extend
+  `scripts/profile-portals.mts` to `/superuser/logs`, `/superuser/people`,
+  `/superuser/feedback` and each `/admin/d/[id]/…` sidebar page; record each
+  page's slowest query on production in PROGRESS; sequence any page that
+  fires more than five queries at once (the admin layout's switcher plus the
+  department layout plus the page). Indexes only where a plan shows a
+  sequential scan that matters.
+
+- [ ] **T02c Skeletons on navigation.** `loading.tsx` for `(admin)/admin`,
+  `(admin)/admin/d/[departmentId]` and `(superuser)/superuser`, inside the
+  shell (with the Feedback tab, T08b); browser shows it on navigation at both
+  widths.
+
+- [ ] **T02 (original, kept for reference; done as T02a–c) The portal pages are fast.** Measure first. For `/superuser`,
   `/admin/all`, `/admin/d/[id]` (each sidebar page), `/superuser/logs` and
   `/superuser/people`, list every query the page runs. Time each against
   production with `EXPLAIN (ANALYZE, BUFFERS)`, SELECT only, in a read-only
