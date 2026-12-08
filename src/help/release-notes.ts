@@ -9,6 +9,10 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-08",
+    changes: ["Help → Latest release notes shows the most recent day's changes; earlier ones are folded away by month, so the list stays short."],
+  },
+  {
     date: "2026-12-07",
     changes: [
       "If you delete an activity by mistake, the DALAA team can now bring it back, with all your students' chats and grades. The delete dialog says so.",
@@ -234,4 +238,32 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 /** "November 12, 2026" for a YYYY-MM-DD date, without the reader's time zone moving it a day. */
 export function noteDate(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+/** "November 2026" for a YYYY-MM-DD date. */
+export function noteMonth(date: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+export type ReleaseMonth = { month: string; label: string; notes: ReleaseNote[]; changes: number };
+
+/**
+ * The notes as shown (Nathan, 2026-12-08): the most recent day on its own,
+ * then every earlier day grouped by month, newest month first. Expects the
+ * list newest first, as RELEASE_NOTES is.
+ */
+export function groupReleaseNotes(notes: readonly ReleaseNote[]): { latest: ReleaseNote | null; months: ReleaseMonth[] } {
+  const [latest, ...rest] = notes;
+  const months: ReleaseMonth[] = [];
+  for (const note of rest) {
+    const month = note.date.slice(0, 7);
+    let group = months.at(-1);
+    if (group?.month !== month) {
+      group = { month, label: noteMonth(note.date), notes: [], changes: 0 };
+      months.push(group);
+    }
+    group.notes.push(note);
+    group.changes += note.changes.length;
+  }
+  return { latest: latest ?? null, months };
 }
