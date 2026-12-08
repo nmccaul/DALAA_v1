@@ -106,6 +106,28 @@ https://dalaa-v1.vercel.app. The database is Supabase Postgres. Production
 migrations go first (`scripts/migrate-prod.sh`), then the merge. The full
 procedure is in `CLAUDE.md` → *How we ship*.
 
+**Environments (D-058):** Production uses `dalaa-db`. Preview and
+Development use `dalaa-staging`, a separate Supabase database connected to
+those environments with the prefix `STAGING` (`src/staging.ts` picks it);
+previews never see production's database or secrets. When a PR adds a
+migration, apply it to both: `scripts/migrate-prod.sh` and
+`scripts/migrate-staging.sh`.
+
+**Backups:** `.github/workflows/backup.yml` dumps production every night,
+encrypts it and keeps 30 days in the private Vercel Blob store
+`dalaa-backups` (setup: `scripts/setup-backup-secrets.sh`). Supabase's own
+backups need its Pro plan (see ROADMAP → Data safety follow-ups).
+
+**Restoring the database** from a nightly copy:
+1. `vercel -Q ~/.vercel-dalaa env pull /tmp/p.env --environment=production`
+   for `BACKUP_PASSPHRASE` and `BLOB_READ_WRITE_TOKEN` (delete the file after).
+2. `npx vercel blob list --rw-token "$BLOB_READ_WRITE_TOKEN"` and
+   `npx vercel blob get db/dalaa-<stamp>.dump.gpg --rw-token …` to download one.
+3. `gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" -d dalaa-<stamp>.dump.gpg > dalaa.dump`
+4. Restore into an **empty** database first (staging, or a new one), never
+   straight over production: `pg_restore --no-owner --no-privileges -d "$TARGET_URL" dalaa.dump`.
+   Check it, then decide what to copy back.
+
 **On a BYU server (planned, D-047):**
 1. `npm run build` (the build is `output: "standalone"`).
 2. Copy `public/` and `.next/static/` into `.next/standalone/`.
