@@ -184,7 +184,7 @@ hiding a link is never the protection.
   widths, see both in the local inbox, then delete those two local test
   reports.
 
-- [ ] **T09 Walk through Nathan's seven problems.** As natetest (super user)
+- [x] **T09 Walk through Nathan's seven problems.** As natetest (super user)
   and as a temporary sample department admin, locally at 1280 and 390,
   repeat each problem from PLAN.md's list and write in PROGRESS, one line
   each, whether it's fixed and how you checked. Fix any small leftover in
