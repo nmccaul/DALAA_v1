@@ -104,6 +104,37 @@ describe("the admin dashboard's data", () => {
     await expect(setOwnKeyAllowed(db, teacher, teacher.userId, true)).rejects.toThrow(NotAdminError);
   });
 
+  it("lists departments, a department's own-key allowance, failures and the busiest teacher first in one grouped pass", async () => {
+    const [{ id: dept }] = await db.query<{ id: string }>(
+      "insert into departments (institution_id, name, own_key_allowed) values ($1, 'Zoology', true) returning id",
+      [teacher.institutionId],
+    );
+    await db.query("insert into department_members (department_id, user_id, role) values ($1, $2, 'teacher')", [dept, teacher.userId]);
+    await db.query("insert into ai_accounts (user_id) values ($1)", [admin.userId]);
+    try {
+      await call();
+      await db.query(
+        "insert into ai_calls (purpose, model, course_id, payer_id, ok, billed_to) values ('chat.reply', 'm/x', $1, $2, false, 'dalaa'), ('chat.reply', 'm/x', $1, $2, false, 'dalaa')",
+        [course, teacher.userId],
+      );
+      const rows = await listTeachers(db, admin, weekWindow(new Date()));
+      expect(rows.map((r) => r.userId)).toEqual([teacher.userId, admin.userId]);
+      expect(rows[0]).toMatchObject({ ownKeyAllowed: true, departments: [{ id: dept, name: "Zoology" }], failures7: 2, courses: 1 });
+      expect(rows[0].weekUsd).toBeCloseTo(0.5);
+      expect(rows[0].lastCallAt).toBeInstanceOf(Date);
+      expect(rows[1]).toMatchObject({ ownKeyAllowed: false, departments: [], failures7: 0, courses: 0, weekUsd: 0, lastCallAt: null });
+    } finally {
+      await db.query("delete from department_members where department_id = $1", [dept]);
+      await db.query("delete from departments where id = $1", [dept]);
+    }
+  });
+
+  it("sums an empty ledger to zero, with every breakdown empty", async () => {
+    const { from, to } = lastDays(30);
+    const s = await spendSummary(db, { billedTo: "dalaa" }, from, to);
+    expect(s).toMatchObject({ usd: 0, calls: 0, failedCalls: 0, unknownCostCalls: 0, byModel: [], byCourse: [], byTeacher: [], failures: [], backups: [] });
+  });
+
   it("keeps the daily alert, or clears it", async () => {
     expect(await dailyAlertUsd(db)).toBeNull();
     await setDailyAlertUsd(db, admin, 25);
