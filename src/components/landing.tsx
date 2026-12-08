@@ -193,7 +193,7 @@ export function Landing() {
       <main id="main">
         <Hero
           eyebrow="Piloting with BYU instructors, Winter 2027"
-          title="AI learning activities that show how students think."
+          title="Assignments built for the age of AI."
           aside={<ShotPanel name="chat" alt="A student in a Study Chat, explaining a reading to the AI" priority />}
         >
           <p>Students talk your material through with an AI that questions them. You see what each one understood, inside Canvas.</p>
