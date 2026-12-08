@@ -5,7 +5,7 @@
  * anything unbuilt. Only the hero carries a small label above its heading.
  */
 
-import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, ArrowUpRight, Check, Cpu, Gauge, Wallet } from "@phosphor-icons/react/dist/ssr";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -128,5 +128,114 @@ export function CallToAction({ title = "Want dala in your class?", children }: {
         </div>
       </div>
     </section>
+  );
+}
+
+/** A message beside its visual, with a few checked points. */
+export function Explainer({ title, body, points, visual, flip = false }: { title: string; body?: string; points?: string[]; visual: ReactNode; flip?: boolean }) {
+  return (
+    <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2">
+      <div className={`flex min-w-0 flex-col gap-6 ${flip ? "lg:order-2" : ""}`}>
+        <Heading title={title}>{body}</Heading>
+        {points && (
+          <ul className="flex flex-col gap-4">
+            {points.map((p) => (
+              <li key={p} className="flex gap-3 text-muted">
+                <Check size={20} aria-hidden className="mt-0.5 shrink-0 text-accent-text" />
+                {p}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="min-w-0">{visual}</div>
+    </section>
+  );
+}
+
+/** What departments control, shown as three plain statements (no mock UI). */
+export function BudgetVisual() {
+  const rows: [ReactNode, string, string][] = [
+    [<Wallet key="w" size={26} weight="duotone" aria-hidden />, "A budget per department", "With a different limit for any course"],
+    [<Cpu key="c" size={26} weight="duotone" aria-hidden />, "Your choice of models", "Picked from the list the dala team maintains"],
+    [<Gauge key="g" size={26} weight="duotone" aria-hidden />, "Spend as it happens", "By course and activity, with warnings before the limit"],
+  ];
+  return (
+    <div className="flex flex-col gap-3 rounded-3xl bg-gradient-to-br from-accent-soft to-subtle p-6 sm:p-10">
+      {rows.map(([icon, title, body]) => (
+        <div key={title} className="flex items-center gap-4 rounded-panel bg-surface p-5 shadow-[0_12px_32px_-20px_rgb(16_26_51/0.3)]">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-text">{icon}</span>
+          <span className="flex flex-col">
+            <span className="font-medium">{title}</span>
+            <span className="text-sm text-muted">{body}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export type More = { title: string; body: string; href: string };
+
+/** Links to the neighbouring pages, at the foot of a page. */
+export function MoreFromDala({ items, title = "More from dala" }: { items: More[]; title?: string }) {
+  return (
+    <section className="mx-auto flex max-w-7xl flex-col gap-8 px-4 pt-8 pb-20 sm:px-6">
+      <h2 className="font-display text-2xl font-semibold tracking-tight">{title}</h2>
+      <ul className="grid gap-4 md:grid-cols-3">
+        {items.map((m) => (
+          <li key={m.href}>
+            <Link href={m.href} className="group flex h-full flex-col gap-2 rounded-3xl border border-border bg-surface p-7 transition-colors hover:border-accent hover:bg-accent-soft/40">
+              <span className="flex items-center justify-between gap-3 font-display text-xl font-semibold">
+                {m.title}
+                <ArrowRight size={18} aria-hidden className="text-accent-text transition-transform group-hover:translate-x-1" />
+              </span>
+              <span className="text-muted">{m.body}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The product pages, for MoreFromDala: every one except the page it's on. */
+export const PRODUCT_PAGES: More[] = [
+  { title: "Activities", body: "Study Chat now; Oral Assessment and Defend Your Work next.", href: "/product/activities" },
+  { title: "Autograder", body: "Grades against your rubric, with the evidence.", href: "/product/autograder" },
+  { title: "Class Insights", body: "What your class understood and where it got stuck.", href: "/product/insights" },
+  { title: "Cost tracking", body: "Budgets and models, decided by departments.", href: "/product/costs" },
+];
+export const USE_CASE_PAGES: More[] = [
+  { title: "For students", body: "AI as a sparring partner, not a shortcut.", href: "/use-cases/students" },
+  { title: "For teachers", body: "See how each student thinks, inside Canvas.", href: "/use-cases/teachers" },
+  { title: "For departments", body: "AI on your budget and your terms.", href: "/use-cases/departments" },
+];
+export const others = (pages: More[], here: string) => pages.filter((p) => p.href !== here).slice(0, 3);
+
+/** One sentence as the visual of an Explainer, on ink. */
+export function Statement({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="flex aspect-[4/3] flex-col justify-end gap-4 rounded-3xl bg-text p-10 text-surface">
+      {icon}
+      <p className="max-w-[18ch] font-display text-3xl leading-tight font-semibold tracking-tight md:text-4xl">{children}</p>
+    </div>
+  );
+}
+
+/** A close-up of one side of a real screenshot (public/landing), on the brand panel. */
+export function ShotCrop({ name, alt, side = "right" }: { name: string; alt: string; side?: "left" | "right" }) {
+  return (
+    <div className="rounded-3xl bg-gradient-to-br from-accent-soft to-subtle p-5 sm:p-8">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_24px_60px_-28px_rgb(16_26_51/0.35)]">
+        <Image
+          src={`/landing/${name}.png`}
+          alt={alt}
+          fill
+          sizes="(min-width: 1024px) 36rem, 100vw"
+          className={`object-cover ${side === "right" ? "object-right-top" : "object-left-top"} scale-[1.6] ${side === "right" ? "origin-top-right" : "origin-top-left"}`}
+        />
+      </div>
+    </div>
   );
 }

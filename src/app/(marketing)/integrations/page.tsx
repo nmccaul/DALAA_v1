@@ -1,68 +1,95 @@
+import { ClipboardText, Exam, Key, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import { CallToAction, Hero } from "@/components/marketing/page-blocks";
+import { Faq } from "@/components/marketing/faq";
 import { LMSES, lmsLogo } from "@/components/marketing/nav";
+import { CallToAction, Features, Heading, Hero } from "@/components/marketing/page-blocks";
 
 export const metadata: Metadata = { title: "Integrations" };
 
-const LTI_POINTS: [string, string][] = [
-  ["Sign-in", "Students and teachers open dala from their course. No new accounts or passwords."],
-  ["Assignments", "Teachers add a dala activity as an assignment, the same way they add any other tool."],
-  ["Roster", "The class list comes from the course, and stays in step on its own."],
-  ["Grades", "Scores go to the course gradebook when the teacher sends them."],
-];
-
 export default function IntegrationsPage() {
+  const live = LMSES.filter((l) => l.live);
+  const soon = LMSES.filter((l) => !l.live);
   return (
     <>
       <Hero eyebrow="Integrations" title="Inside the learning platform you already use.">
-        <p>
-          dala is built on LTI 1.3 Advantage, the standard way learning platforms connect to tools. It works inside
-          Canvas today, and the same standard is supported by every major LMS.
-        </p>
+        <p>dala is built on LTI 1.3 Advantage, the standard way learning platforms connect to tools. It works in Canvas today.</p>
       </Hero>
-      <section className="border-y border-border bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 sm:px-6">
-          <h2 className="font-display text-3xl font-semibold tracking-tight">Platforms</h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {LMSES.map((l) => (
-              <li
-                key={l.slug}
-                id={l.slug}
-                className={`flex scroll-mt-24 flex-col gap-2 rounded-panel p-5 ${
-                  l.live ? "border-2 border-accent bg-accent-soft" : "border border-border bg-bg"
-                }`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- small static SVGs */}
-                <img src={lmsLogo(l)} alt="" width={36} height={36} className="size-9 object-contain" />
-                <span className="font-display text-lg font-semibold">{l.name}</span>
-                <span className={`text-sm ${l.live ? "font-medium text-accent-text" : "text-muted"}`}>
-                  {l.live ? "Available now" : "Coming soon"}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-muted">
-            Using another platform? If it supports LTI 1.3, we&apos;d like to hear from you.
-          </p>
+
+      <section className="bg-bg">
+        <div className="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-20 sm:px-6">
+          <Heading title="Platforms" />
+          {live.map((l) => (
+            <div
+              key={l.slug}
+              id={l.slug}
+              className="flex scroll-mt-24 flex-col gap-6 rounded-3xl bg-surface p-8 shadow-[0_24px_60px_-36px_rgb(16_26_51/0.35)] sm:flex-row sm:items-center"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+              <img src={lmsLogo(l)} alt="" className="size-16 object-contain" />
+              <div className="flex flex-1 flex-col gap-1">
+                <span className="font-display text-2xl font-semibold">{l.name}</span>
+                <span className="text-muted">Launch, assignments, class lists and grades, all through LTI 1.3.</span>
+              </div>
+              <span className="w-fit rounded-full bg-accent-soft px-4 py-1.5 text-sm font-medium text-accent-text">Available now</span>
+            </div>
+          ))}
+          <div className="flex flex-col gap-4">
+            <h3 className="font-display text-lg font-semibold">Coming soon</h3>
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {soon.map((l) => (
+                <li key={l.slug} id={l.slug} className="flex scroll-mt-24 items-center gap-4 rounded-panel border border-border bg-surface p-5">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+                  <img src={lmsLogo(l)} alt="" className="h-9 w-12 object-contain" />
+                  <span className="font-medium">{l.name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <p className="text-xs text-muted">Product names and logos belong to their owners. Listing a platform doesn&apos;t mean it endorses dala.</p>
         </div>
       </section>
-      <section className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[5fr_7fr]">
-        <div className="flex flex-col gap-3">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-balance">What LTI 1.3 gives you</h2>
-          <p className="text-muted">
-            Your LMS admin installs dala once. After that, it&apos;s part of every course that wants it.
-          </p>
-        </div>
-        <dl className="grid gap-6 sm:grid-cols-2">
-          {LTI_POINTS.map(([term, body]) => (
-            <div key={term} className="flex flex-col gap-1">
-              <dt className="font-display text-lg font-semibold">{term}</dt>
-              <dd className="text-muted">{body}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+
+      <Features
+        title="What LTI 1.3 gives you"
+        intro="Your LMS admin installs dala once. After that, it's part of every course that wants it."
+        items={[
+          {
+            icon: <Key size={24} weight="duotone" aria-hidden />,
+            title: "Sign-in",
+            body: "Students and teachers open dala from their course. No new accounts or passwords.",
+          },
+          {
+            icon: <ClipboardText size={24} weight="duotone" aria-hidden />,
+            title: "Assignments",
+            body: "Teachers add a dala activity as an assignment, the same way they add any other tool.",
+          },
+          {
+            icon: <UsersThree size={24} weight="duotone" aria-hidden />,
+            title: "Class lists",
+            body: "The class list comes from the course and stays in step on its own.",
+          },
+          {
+            icon: <Exam size={24} weight="duotone" aria-hidden />,
+            title: "Grades",
+            body: "Scores go to the course gradebook when the teacher sends them.",
+          },
+        ]}
+      />
+
+      <div className="bg-bg">
+        <Faq
+          items={[
+            {
+              q: "We use a different LMS. Can we still pilot dala?",
+              a: "Talk to us. Every major LMS supports LTI 1.3, and a pilot partner on another platform helps us decide which one comes next.",
+            },
+            {
+              q: "What does our LMS admin need to do?",
+              a: "Install dala once as an LTI 1.3 tool. We walk through it with you, and it then appears in each course that uses it.",
+            },
+          ]}
+        />
+      </div>
       <CallToAction title="Bring dala to your platform." />
     </>
   );

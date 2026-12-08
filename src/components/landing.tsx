@@ -16,19 +16,16 @@ import {
   ChatsCircle,
   CheckSquareOffset,
   CurrencyDollar,
-  Cpu,
   EyeSlash,
-  Gauge,
   IdentificationBadge,
   LockKey,
   UserFocus,
-  Wallet,
 } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Faq, type Qa } from "@/components/marketing/faq";
 import { LMSES, lmsLogo } from "@/components/marketing/nav";
-import { CallToAction, Heading, Hero, ShotPanel, outlineButton } from "@/components/marketing/page-blocks";
+import { BudgetVisual, CallToAction, Heading, Hero, ShotPanel, outlineButton } from "@/components/marketing/page-blocks";
 import { RoleTabs, type Role } from "@/components/marketing/role-tabs";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -116,27 +113,6 @@ function ProductGrid() {
   );
 }
 
-function DepartmentVisual() {
-  const rows: [ReactNode, string, string][] = [
-    [<Wallet key="w" size={26} weight="duotone" aria-hidden />, "A budget per department", "With a different limit for any course"],
-    [<Cpu key="c" size={26} weight="duotone" aria-hidden />, "Your choice of models", "Picked from the list the dala team maintains"],
-    [<Gauge key="g" size={26} weight="duotone" aria-hidden />, "Spend as it happens", "By course and activity, with warnings before the limit"],
-  ];
-  return (
-    <div className="flex flex-col gap-3 rounded-3xl bg-gradient-to-br from-accent-soft to-subtle p-6 sm:p-10">
-      {rows.map(([icon, title, body]) => (
-        <div key={title} className="flex items-center gap-4 rounded-panel bg-surface p-5 shadow-[0_12px_32px_-20px_rgb(16_26_51/0.3)]">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-text">{icon}</span>
-          <span className="flex flex-col">
-            <span className="font-medium">{title}</span>
-            <span className="text-sm text-muted">{body}</span>
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const ROLES: Role[] = [
   {
     label: "Students",
@@ -169,7 +145,7 @@ const ROLES: Role[] = [
       "See which courses and teachers use dala, and what it costs.",
     ],
     href: "/use-cases/departments",
-    visual: <DepartmentVisual />,
+    visual: <BudgetVisual />,
   },
 ];
 
