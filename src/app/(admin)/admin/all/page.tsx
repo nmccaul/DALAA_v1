@@ -54,7 +54,7 @@ export default async function AllDepartmentsPage({ searchParams }: PageProps<"/a
     <>
       <PageHeader
         title="All departments"
-        description="Each department sets its own AI budget and models. Open one to see its admins, courses and teachers. Courses no other department takes are in the DALAA department, which the DALAA team runs."
+        description="AI budgets, models and usage for each department. You're seeing this as a super user: every department. Open one to see its admins, courses and teachers; courses no other department takes are in the DALAA department."
       />
       <Notices sp={sp} />
 

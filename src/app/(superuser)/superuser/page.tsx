@@ -12,6 +12,7 @@ import { db } from "@/db/client";
 import { listDepartments } from "@/departments/departments";
 import { Panel, StatTile } from "@/results/insights-charts";
 import { requireSuperUser } from "@/auth/guards";
+import { DepartmentsPanel } from "./departments-panel";
 import { listReports } from "@/feedback/store";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -69,15 +70,18 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
 
   return (
     <>
-      <PageHeader
-        title="AI spend"
-        description="What DALAA paid for AI through the Vercel AI Gateway. Teachers' own OpenRouter keys aren't in these numbers."
-        action={
-          <a href={`/superuser/logs/usage.csv?${csv}`} className="text-sm whitespace-nowrap text-accent-text hover:underline">
-            Download CSV
-          </a>
-        }
-      />
+      <PageHeader title="Superuser portal" description="The DALAA team's tools: feedback, people, departments, the model list and logs." />
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-xl font-bold">AI spend</h2>
+          <p className="max-w-[65ch] text-muted">
+            What DALAA paid for AI through the Vercel AI Gateway. Teachers&apos; own OpenRouter keys aren&apos;t in these numbers.
+          </p>
+        </div>
+        <a href={`/superuser/logs/usage.csv?${csv}`} className="text-sm whitespace-nowrap text-accent-text hover:underline">
+          Download CSV
+        </a>
+      </div>
       {over && (
         <p role="alert" className="rounded-panel border border-danger bg-danger-soft px-4 py-3 font-bold text-danger">
           DALAA has paid {usd(day.usd)} in the last 24 hours, over the alert at {usd(alert)}.{" "}
@@ -151,6 +155,7 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <DepartmentsPanel departments={departments} />
         <Panel
           title={`Cost by day, ${periodLabel.toLowerCase()}`}
           note={summary.unknownCostCalls > 0 ? `${summary.unknownCostCalls} calls didn't report a cost and aren't counted.` : undefined}

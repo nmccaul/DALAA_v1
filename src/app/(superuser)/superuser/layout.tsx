@@ -18,7 +18,7 @@ export default async function SuperuserLayout({ children }: LayoutProps<"/superu
       title="Superuser · DALAA team"
       home="/superuser"
       groups={superuserNav()}
-      topLinks={<PortalSwitch to="admin" />}
+      topLinks={<PortalSwitch current="superuser" />}
     >
       {children}
     </PortalShell>

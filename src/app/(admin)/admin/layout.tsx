@@ -33,7 +33,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       groups={groups}
       switcher={<DepartmentSwitcher departments={departments} all={access.superAdmin} />}
       sidebar={<AdminSidebar groups={groups} label={title} />}
-      topLinks={access.superAdmin && <PortalSwitch to="superuser" />}
+      topLinks={access.superAdmin && <PortalSwitch current="admin" />}
     >
       {children}
     </PortalShell>
