@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { listStudentAssignments, type StudentAssignment } from "@/activities/queries";
 import { takePath } from "@/attempts/store";
 import { currentActor } from "@/auth/current";
+import { inFrame } from "@/components/embed";
+import { courseViewRedirect } from "@/auth/portal-home";
 import { FeedbackButton } from "@/components/feedback";
 import { Landing } from "@/components/landing";
 import { LocalTime } from "@/components/local-time";
@@ -38,10 +40,13 @@ function statusLabel(a: StudentAssignment): string {
  * Home: teachers go to their courses; students see their courses'
  * assignments (`?course=` shows just one). Without a session, the public
  * landing page (D-051); its team sign-in is for DALAA staff only (D-047).
+ * Signed in on the website: the person's portal (src/auth/portal-home.ts).
  */
 export default async function Home({ searchParams }: PageProps<"/">) {
   const actor = await currentActor();
   if (!actor) return <Landing />;
+  const away = courseViewRedirect(actor, await inFrame());
+  if (away) redirect(away);
   if (actor.isStaff) redirect("/courses");
   // A department admin who doesn't teach (D-053): their home is the admin portal.
   if (can(actor).adminPortal) redirect("/admin");

@@ -56,14 +56,31 @@ describe("signing in on the website (ralph T04)", () => {
     const form = new FormData();
     form.set("email", "nate@example.edu");
     form.set("password", "x");
-    await expect(actions.passwordSignIn(form)).rejects.toThrow(/^redirect /);
+    // A super user lands in the superuser portal (ralph T05).
+    await expect(actions.passwordSignIn(form)).rejects.toThrow("redirect /superuser");
     expect(session()).toEqual({ userId: h.userId, origin: "website" });
   });
 
   it("the test sign-in with a login ID starts a website session", async () => {
     const form = new FormData();
     form.set("netId", "natetest");
-    await expect(actions.devSignIn(form)).rejects.toThrow(/^redirect /);
+    await expect(actions.devSignIn(form)).rejects.toThrow("redirect /superuser");
     expect(session()).toEqual({ userId: h.userId, origin: "website" });
+  });
+
+  // A teacher has no portal, so the test sign-in stands in for a Canvas launch (ralph T05).
+  it("the test sign-in for a plain teacher starts a Canvas session", async () => {
+    const [{ id: inst }] = await h.db!.query<{ id: string }>("select id from institutions where slug = 'byu'");
+    await h.db!.query("insert into staff_allowlist (institution_id, external_id) values ($1, 'teacher1') on conflict do nothing", [inst]);
+    const form = new FormData();
+    form.set("netId", "teacher1");
+    form.set("name", "Teacher One");
+    await expect(actions.devSignIn(form)).rejects.toThrow("redirect /");
+    expect(session()?.origin).toBe("canvas");
+  });
+
+  it("signing out lands on the sign-in page", async () => {
+    await expect(actions.signOut()).rejects.toThrow("redirect /sign-in");
+    expect(session()).toBeNull();
   });
 });

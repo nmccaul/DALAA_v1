@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { can } from "@/auth/access";
 import { requireAdminPortal } from "@/auth/guards";
 import { PortalShell, PortalSwitch } from "@/components/portal-shell";
@@ -34,16 +33,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       groups={groups}
       switcher={<DepartmentSwitcher departments={departments} all={access.superAdmin} />}
       sidebar={<AdminSidebar groups={groups} label={title} />}
-      topLinks={
-        <>
-          {access.superAdmin && <PortalSwitch to="superuser" />}
-          {access.teach && (
-            <Link href="/courses" className="whitespace-nowrap text-accent-text hover:underline">
-              Your courses
-            </Link>
-          )}
-        </>
-      }
+      topLinks={access.superAdmin && <PortalSwitch to="superuser" />}
     >
       {children}
     </PortalShell>

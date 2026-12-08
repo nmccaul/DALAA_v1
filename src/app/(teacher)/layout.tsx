@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
+import { courseViewRedirect } from "@/auth/portal-home";
 import { FeedbackButton } from "@/components/feedback";
 import { inFrame } from "@/components/embed";
 import { SideNav, TopNav } from "@/components/main-nav";
@@ -12,13 +13,17 @@ import { signOut } from "../sign-in/actions";
  * The teacher shell, Canvas-style (D-032). Inside Canvas (a frame), Canvas
  * draws the navigation, so only the content shows. On its own, a navy rail
  * like Canvas's global nav carries the three areas; narrow screens get them
- * as tabs across the top. Staff only.
+ * as tabs across the top. Staff only. Canvas-only: a website session goes to
+ * its portal instead (src/auth/portal-home.ts).
  */
 export default async function TeacherLayout({ children }: LayoutProps<"/">) {
   const actor = await requireActor();
+  const framed = await inFrame();
+  const away = courseViewRedirect(actor, framed);
+  if (away) redirect(away);
   if (!actor.isStaff) redirect("/");
 
-  if (await inFrame()) {
+  if (framed) {
     return (
       <>
         <ViewAsBar actor={actor} />
