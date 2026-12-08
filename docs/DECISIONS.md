@@ -60,6 +60,7 @@ Still-open questions are in *Open*, after the list.
 | D-056 | Departments set their own AI budgets and models; super admins budget courses with no department | updated (D-057) |
 | D-057 | Four experiences: teachers and students in Canvas, an admin portal and a superuser portal outside it; everything is a department | current |
 | D-058 | Data safety: no test sign-in on the live site, a staging database for previews, backups, soft delete, grade history | current |
+| D-059 | The landing page becomes a small public site, with a menu modelled on LearnWise's | current |
 
 ---
 
@@ -1042,3 +1043,10 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
 - **Grade changes keep their history** in an append-only `result_changes`, like `budget_changes` and `credit_grants`.
 - **The app connects as its own role** (`dalaa_app`: read and write rows, no schema changes), with the time limits of #238; migrations keep the owner role. Supabase's Data API is turned off.
 - **Later:** feedback screenshots move out of the database into private storage, expired sign-in rows are cleaned up daily, a retention rule for student records is agreed and written down, the pooler gets more connections, and superusers get a second sign-in step.
+
+### D-059 · The landing page becomes a small public site, with a menu modelled on LearnWise's
+*2026-12-08, Nathan, from a screenshot of LearnWise's header: "lets add some of these dropdowns and tabs".* Extends D-051.
+- **The menu** (`src/components/marketing/nav.ts`, read by the header, the footer and its test): **Product** (Activities, Autograder, Class Insights, Cost Tracking & Models), **Integrations** (Canvas, then Blackboard Learn, Moodle, D2L Brightspace, Schoology, Sakai and Open LMS as "Coming soon"), **Institution Stories**, **Use Cases** (students, teachers, departments). Each item is its own page in `src/app/(marketing)/`; `/` keeps the landing page with the same header and footer. No Pricing or Resources until there's something to put there.
+- **Nothing unbuilt is presented as built.** Tools come from the catalog with its live / coming-soon status; only Canvas is unlabelled among LMSs (tested). DALAA runs only in Canvas today (D-047); other LMSs are on the roadmap.
+- **Institution Stories has no stories until a pilot instructor gives us one in their own words.** Until then it describes the Winter 2027 pilot and invites pilot partners. D-051's copy rules hold on every page.
+- **Book a walkthrough is how people get in touch;** a Product tour page shows the real screenshots in order. The sign-in for the DALAA team and department admins stays a quiet "Sign in" link in the header and footer.
