@@ -38,6 +38,44 @@ built when the pilot shows a need.*
 A pilot teacher uses it in the test Canvas and files feedback. Fixes ship in
 small PRs and overnight batches (`ralph/`).
 
+### Data safety follow-ups (database audit 2026-12-07, D-058)
+
+Done: no test sign-in on the live site (#240), deleted activities restorable
+(#241), grade history (#242), index and function fixes (#243), previews on a
+separate staging database with their own secrets, production's session and
+View-as secrets rotated (#244), a nightly encrypted backup workflow (needs
+its secrets, item 1).
+
+Still to do, most important first:
+
+1. [ ] **Turn on the nightly backup:** run `bash scripts/setup-backup-secrets.sh`
+   (sets three secrets in the GitHub `backups` environment), then
+   `gh workflow run backup`, and check one backup decrypts (README →
+   "Restoring the database").
+2. [ ] **Real backups: Supabase Pro for `dalaa-db`** (from $25/month, billed
+   through Vercel) for daily backups, and point-in-time recovery before
+   the Winter pilot. Then do one restore drill and keep the nightly copy
+   or drop it.
+3. [ ] **Retention rule for student records** (chats, attempts, results, AI
+   ledger, feedback): decide with Lucy and Dr. Sampson, write it in
+   DECISIONS; BYU's review will ask (also "Next — BYU" item 3).
+4. [ ] **Feedback screenshots out of the database** (37 MB of ~40 MB;
+   `feedback_reports.screenshot` may show student data) into private
+   storage, with closed reports' screenshots deleted after a while.
+5. [ ] **The app's own database role** (`dalaa_app`: rows only, no schema
+   changes) instead of the owner; migrations keep the owner. Do it with
+   someone watching the switch.
+6. [ ] **Supabase dashboard toggles:** leaked-password protection on;
+   pooler size 5 → about 15; Data API off (DALAA doesn't use it).
+7. [ ] **Remove the sample departments from production** (Departments →
+   "Remove the sample departments"); staging keeps its own copy.
+8. [ ] **Production's Canvas keys:** `LTI_PRIVATE_KEY`,
+   `CANVAS_OAUTH_CLIENT_SECRET` and `CANVAS_TOKEN_KEY` were readable by
+   preview builds until #244. Decide whether to rotate them (the LTI key
+   via the JWKS endpoint; the OAuth secret in Canvas's developer key; the
+   token key means re-encrypting every teacher's token).
+9. [ ] **Second sign-in step for super users** (D-053 deferred it).
+
 ## Next — BYU
 
 1. **Get DALAA approved at BYU as an LTI tool:** the security and privacy
