@@ -43,15 +43,16 @@ small PRs and overnight batches (`ralph/`).
 Done: no test sign-in on the live site (#240), deleted activities restorable
 (#241), grade history (#242), index and function fixes (#243), previews on a
 separate staging database with their own secrets, production's session and
-View-as secrets rotated (#244), a nightly encrypted backup workflow (needs
-its secrets, item 1).
+View-as secrets rotated (#244), a nightly encrypted, restore-checked backup
+(#245, #246).
 
 Still to do, most important first:
 
-1. [ ] **Turn on the nightly backup:** run `bash scripts/setup-backup-secrets.sh`
-   (sets three secrets in the GitHub `backups` environment), then
-   `gh workflow run backup`, and check one backup decrypts (README →
-   "Restoring the database").
+1. [x] **Nightly backup on** (2026-12-08, #246): encrypted to
+   `.github/backup-public-key.asc`, restore-checked every run (46 of 46
+   tables), kept 30 days in the private Blob store. The private key is in
+   Nathan's Keychain ("DALAA backup private key"): **copy it into a
+   password manager**, or the backups can't be read if this Mac is lost.
 2. [ ] **Real backups: Supabase Pro for `dalaa-db`** (from $25/month, billed
    through Vercel) for daily backups, and point-in-time recovery before
    the Winter pilot. Then do one restore drill and keep the nightly copy
