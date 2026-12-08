@@ -8,6 +8,7 @@
  * Nobody can set a password here: it's set in Supabase.
  */
 
+import { stagingAware } from "@/staging";
 import { timingSafeEqual } from "node:crypto";
 import type { Db } from "@/db/types";
 import { loadActor, normalizeNetId } from "./admit";
@@ -36,7 +37,7 @@ export function normalizeEmail(raw: string): string | null {
 }
 
 export function passwordSignInAvailable(): boolean {
-  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return Boolean(stagingAware("SUPABASE_URL") && stagingAware("SUPABASE_SERVICE_ROLE_KEY"));
 }
 
 /**
