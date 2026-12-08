@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { requireSuperUser } from "@/auth/guards";
 import { Notices } from "@/components/portal-notices";
-import { Button, EmptyState, inputStyles, PageHeader } from "@/components/ui";
+import { EmptyState, inputStyles, PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db/client";
 import { coursesByDepartment, departmentControls, type DepartmentControls, type MovableCourse } from "@/departments/controls";
 import { listDepartments, type Department } from "@/departments/departments";
@@ -82,7 +83,7 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/supe
             <span className="text-sm font-bold">Canvas sub-account ID (optional)</span>
             <input name="canvasAccountId" inputMode="numeric" placeholder="118" className={`${inputStyles} w-40`} />
           </label>
-          <Button>Add department</Button>
+          <SubmitButton pendingLabel="Adding…">Add department</SubmitButton>
         </form>
       </Panel>
       <Panel
@@ -94,7 +95,7 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/supe
             <span className="text-sm font-bold">Their login ID or email</span>
             <input name="who" required placeholder="jdoe or jdoe@byu.edu" className={`${inputStyles} w-72 max-w-full`} />
           </label>
-          <Button variant="secondary">Make self-governing</Button>
+          <SubmitButton variant="secondary" pendingLabel="Saving…">Make self-governing</SubmitButton>
         </form>
       </Panel>
     </>
@@ -149,7 +150,7 @@ function DepartmentControlsRow({
             <span className="text-sm font-bold">Canvas sub-account ID</span>
             <input name="canvasAccountId" inputMode="numeric" defaultValue={d.canvasAccountId ?? ""} placeholder="None" className={`${inputStyles} w-40`} />
           </label>
-          <Button variant="secondary">Save</Button>
+          <SubmitButton variant="secondary" pendingLabel="Saving…">Save</SubmitButton>
         </form>
 
         <section aria-label={`${d.name}: own AI keys`} className="flex flex-col gap-1">
@@ -160,7 +161,7 @@ function DepartmentControlsRow({
             <span className="text-sm">
               {c.ownKeyAllowed ? "Allowed: its teachers may pay with their own OpenRouter key." : "Not allowed: DALAA's keys pay, charged to the department."}
             </span>
-            <Button variant="secondary">{c.ownKeyAllowed ? "Turn off" : "Allow their own keys"}</Button>
+            <SubmitButton variant="secondary" pendingLabel="Saving…">{c.ownKeyAllowed ? "Turn off" : "Allow their own keys"}</SubmitButton>
           </form>
         </section>
 
@@ -173,7 +174,7 @@ function DepartmentControlsRow({
                 Paused {c.paused.at.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                 {c.paused.by && ` by ${c.paused.by}`}: {c.paused.reason}
               </span>
-              <Button variant="secondary">Turn AI back on</Button>
+              <SubmitButton variant="secondary" pendingLabel="Turning AI back on…">Turn AI back on</SubmitButton>
             </form>
           ) : (
             <form action={pauseAction} className="flex flex-col gap-2">
@@ -184,7 +185,7 @@ function DepartmentControlsRow({
                   <span className="text-sm font-bold">Why</span>
                   <input name="reason" required className={`${inputStyles} max-w-full`} />
                 </label>
-                <Button variant="secondary">Pause</Button>
+                <SubmitButton variant="secondary" pendingLabel="Pausing…">Pause</SubmitButton>
               </span>
             </form>
           )}
@@ -238,7 +239,7 @@ function MoveCourses({ department: d, courses, others }: { department: Departmen
                 ))}
               </select>
             </label>
-            <Button variant="secondary">Move</Button>
+            <SubmitButton variant="secondary" pendingLabel="Moving…">Move</SubmitButton>
           </span>
         </form>
       )}

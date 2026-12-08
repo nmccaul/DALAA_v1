@@ -187,6 +187,27 @@ describe("departments", () => {
     expect(other.userId).not.toBe(prof.userId);
   });
 
+  it("lists each department with what DALAA paid for its courses this period (the Overview's Departments panel)", async () => {
+    const prof = await person("prof", { staff: true });
+    const business = await createDepartment(db, root, { name: "Business" });
+    await createDepartment(db, root, { name: "Law" });
+    const course = await courseOf(prof);
+    await setCourseDepartment(db, root, course, business);
+    const call = (cost: number | null, billedTo = "dalaa") =>
+      db.query("insert into ai_calls (purpose, model, course_id, ok, cost_usd, billed_to) values ('chat.reply', 'm/x', $1, true, $2, $3)", [
+        course,
+        cost,
+        billedTo,
+      ]);
+    await call(1.25);
+    await call(0.5);
+    await call(null);
+    await call(9, "own_key");
+
+    const spent = Object.fromEntries((await listDepartments(db, root)).map((d) => [d.name, d.budget.spent]));
+    expect(spent).toEqual({ Business: 1.75, DALAA: 0, Law: 0 });
+  });
+
   it("refuses a teacher who is in another department, and someone with no account", async () => {
     await person("prof", { staff: true });
     const business = await createDepartment(db, root, { name: "Business" });

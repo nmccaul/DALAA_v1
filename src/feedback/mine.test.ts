@@ -3,7 +3,7 @@ import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { recordFix, resolveFixed } from "./fixes";
-import { listEveryonesReports, listMyReports, REPORTER_FIXED, sayFixed, standing } from "./mine";
+import { listMyReports, REPORTER_FIXED, sayFixed, standing } from "./mine";
 import { getReport, listReports, resolveReport } from "./store";
 import { saveReport } from "./store";
 
@@ -70,19 +70,6 @@ describe("listMyReports", () => {
   });
 });
 
-describe("listEveryonesReports", () => {
-  it("lists every report with who sent it for an admin, and nothing for anyone else", async () => {
-    await send(lucy, "Lucy's");
-    await send(scott, "Scott's");
-    const all = await listEveryonesReports(db, admin);
-    expect(all.map((r) => [r.reporter, r.note]).sort()).toEqual([
-      ["lucy", "Lucy's"],
-      ["scott", "Scott's"],
-    ]);
-    expect(await listEveryonesReports(db, lucy)).toEqual([]);
-  });
-});
-
 describe("standing", () => {
   const at = new Date("2026-11-20T12:00:00Z");
   const open = { status: "open" as const, resolvedAt: null, fixStatus: null, fixAt: null };
@@ -120,8 +107,6 @@ describe("sayFixed", () => {
     expect(mine.reporterFixedAt).toBeInstanceOf(Date);
     expect(standing(mine).label).toBe(REPORTER_FIXED);
 
-    const [everyone] = await listEveryonesReports(db, admin);
-    expect(standing(everyone).label).toBe(REPORTER_FIXED);
     expect((await listReports(db, admin))[0].reporterFixedAt).toEqual(mine.reporterFixedAt);
     expect((await getReport(db, admin, id))?.reporterFixedAt).toEqual(mine.reporterFixedAt);
 

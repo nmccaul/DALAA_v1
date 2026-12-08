@@ -5,8 +5,11 @@ import { currentActor } from "@/auth/current";
 import { devPasswordRequired, devSignInEnabled } from "@/auth/dev";
 import { loginIdLabel, type LoginIdLabel } from "@/auth/login-id";
 import { passwordSignInAvailable } from "@/auth/password";
+import { portalHome } from "@/auth/portal-home";
 import { Logo } from "@/components/logo";
-import { Button, inputStyles } from "@/components/ui";
+import { FeedbackButton } from "@/components/feedback";
+import { SubmitButton } from "@/components/submit-button";
+import { inputStyles } from "@/components/ui";
 import { devSignIn, passwordSignIn } from "./actions";
 
 export const metadata: Metadata = { title: "DALAA team sign-in" };
@@ -25,9 +28,19 @@ const messages = (loginId: LoginIdLabel): Record<string, string> => ({
  * department admins, with an email and password, into /admin. Teachers and students never sign in here;
  * Canvas signs them in, and the note says so. Locally, the test sign-in with
  * a login ID stands in for a Canvas launch.
+ *
+ * Signed in on the website already: straight to the portal. Signed in from
+ * Canvas: the form, so they can open a portal without signing out first;
+ * signing in replaces the Canvas session (src/auth/portal-home.ts).
+ *
+ * The Feedback tab shows only to someone signed in (from Canvas): a report
+ * needs a sender, and the feedback API refuses anyone signed out.
  */
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
-  if (await currentActor()) redirect("/");
+  const actor = await currentActor();
+  const home = actor?.origin === "website" ? portalHome(actor) : null;
+  if (home) redirect(home);
+  const fromCanvas = actor?.origin === "canvas";
   const { error } = await searchParams;
   const loginId = loginIdLabel();
   const MESSAGES = messages(loginId);
@@ -43,6 +56,11 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         <h1 className="text-[1.75rem] font-normal">DALAA team sign-in</h1>
         <p className="text-muted">For the DALAA team and department admins.</p>
       </div>
+      {fromCanvas && (
+        <p className="rounded-control bg-accent-soft px-3 py-2 text-sm">
+          You&apos;re signed in from Canvas. Sign in here to open the admin or superuser portal.
+        </p>
+      )}
       {message && (
         <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
           {message}
@@ -58,7 +76,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
             <span className="font-medium">Password</span>
             <input name="password" type="password" required autoComplete="current-password" className={inputStyles} />
           </label>
-          <Button>Sign in</Button>
+          <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
         </form>
       )}
       <p className="rounded-panel border border-border bg-surface px-4 py-3 text-sm text-muted">
@@ -86,10 +104,13 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
                 <input name="password" type="password" required className={inputStyles} />
               </label>
             )}
-            <Button variant="secondary">Sign in with {loginId.noun}</Button>
+            <SubmitButton variant="secondary" pendingLabel="Signing in…">
+              Sign in with {loginId.noun}
+            </SubmitButton>
           </form>
         </details>
       )}
+      {actor && <FeedbackButton />}
     </main>
   );
 }

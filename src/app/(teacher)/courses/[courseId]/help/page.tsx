@@ -1,12 +1,13 @@
-import { CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowSquareOut, CaretRight } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PreviewNote } from "@/components/preview-note";
+import { can } from "@/auth/access";
 import { loadTaughtCourse } from "@/courses/load";
 import { db } from "@/db/client";
 import { feedbackArea, isTab, sectionsOf, TABS, type Place, type Tab } from "@/feedback/area";
 import { isPriority, KINDS, type Kind, type Priority } from "@/feedback/report";
-import { listEveryonesReports, listMyReports, standing } from "@/feedback/mine";
+import { listMyReports, standing } from "@/feedback/mine";
 import { noteDate, RELEASE_NOTES } from "@/help/release-notes";
 import { FeedbackFilters } from "./feedback-filters";
 import { GiveFeedback } from "./give-feedback";
@@ -20,15 +21,15 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
   // Only the course's teachers see its tabs.
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
-  // An admin sees everyone's reports here by default (Nathan, 2026-11-22); everyone else, only their own.
-  const everyone = actor.isAdmin && q.feedback !== "mine";
-  const all = (await (everyone ? listEveryonesReports : listMyReports)(db(), actor)).map((r) => ({ ...r, place: feedbackArea(r.url) }));
+  // Everyone sees only their own reports here, super users too: the inbox of
+  // everyone's lives in the superuser portal, not in Canvas (ralph T08, Nathan 2026-12-07).
+  const all = (await listMyReports(db(), actor)).map((r) => ({ ...r, place: feedbackArea(r.url) }));
   // Filtered by course tab, then by section, type and priority (D-042).
   const filter = readFilter(q);
   const reports = all.filter((r) => matches(r, filter));
   const openIn = (tab: Tab | null) => all.filter((r) => (tab === null || r.place.tab === tab) && !standing(r).done).length;
   const base = `/courses/${course.id}/help`;
-  const href = (f: Partial<Filter>, mine = !everyone) => filterHref(base, { ...filter, ...f }, mine);
+  const href = (f: Partial<Filter>) => filterHref(base, { ...filter, ...f });
   const pills: { key: Tab | null; label: string }[] = [{ key: null, label: "All" }, ...TABS];
 
   const section = "flex flex-col gap-3 border-t border-border pt-6 first:border-t-0 first:pt-0";
@@ -58,35 +59,21 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
       </section>
 
       <section id="feedback" className={section}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-bold">{everyone ? "Everyone's feedback" : "Your feedback"}</h3>
-          {actor.isAdmin && (
-            <nav aria-label="Whose feedback" className="inline-flex rounded-control border border-border-strong text-sm">
-              {[
-                { key: "everyone", label: "Everyone", on: everyone, href: href({}, false) },
-                { key: "mine", label: "Yours", on: !everyone, href: href({}, true) },
-              ].map((v, i) => (
-                <Link
-                  key={v.key}
-                  href={v.href}
-                  aria-current={v.on ? "page" : undefined}
-                  className={`px-3 py-1.5 ${i > 0 ? "border-l border-border-strong" : ""} ${
-                    v.on ? "bg-accent font-bold text-white" : "bg-surface text-accent-text hover:bg-subtle"
-                  }`}
-                >
-                  {v.label}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </div>
+        <h3 className="text-lg font-bold">Your feedback</h3>
         <p className="text-muted">
-          {everyone
-            ? "Every report anyone has sent, and where it stands. Only admins see this; teachers see just their own. Open one for its picture and details."
-            : "Everything you've sent, and where it stands."}{" "}
-          When one is fixed, it&apos;s crossed off and moves to Done.{!everyone && " If one looks fixed to you, say so and an admin will check and close it."} Pick a tab to see its feedback; each number is
+          Everything you&apos;ve sent, and where it stands. When one is fixed, it&apos;s crossed off and moves to Done. If one
+          looks fixed to you, say so and an admin will check and close it. Pick a tab to see its feedback; each number is
           how many are still open there. Release notes below list every change, whether or not someone asked for it.
         </p>
+        {can(actor).superAdmin && (
+          <p>
+            <a href="/superuser/feedback" target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-accent-text hover:underline">
+              Open the feedback inbox
+              <ArrowSquareOut size={14} aria-hidden />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          </p>
+        )}
         {all.length > 0 && (
           <>
             <nav aria-label="Feedback by tab" className="flex flex-wrap gap-1.5 text-sm">
@@ -111,14 +98,13 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
             </nav>
             <FeedbackFilters
               action={`${base}#feedback`}
-              mine={!everyone}
               tab={filter.tab}
               sections={filter.tab ? sectionsOf(filter.tab).map((x) => ({ value: x.key, label: x.label })) : []}
               values={{ section: filter.section ?? "", type: filter.type ?? "", priority: filter.priority ?? "" }}
             />
           </>
         )}
-        <YourFeedback reports={reports} here={href({})} everyone={everyone} filtered={reports.length < all.length} />
+        <YourFeedback reports={reports} filtered={reports.length < all.length} />
       </section>
 
       <section className={section}>
@@ -175,9 +161,8 @@ function matches(r: { place: Place; kind: Kind; priority: Priority | null }, f: 
   return true;
 }
 
-function filterHref(base: string, f: Filter, mine: boolean): string {
+function filterHref(base: string, f: Filter): string {
   const p = new URLSearchParams();
-  if (mine) p.set("feedback", "mine");
   if (f.tab) p.set("tab", f.tab);
   if (f.section) p.set("section", f.section);
   if (f.type) p.set("type", f.type);

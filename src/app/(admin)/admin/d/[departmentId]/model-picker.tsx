@@ -2,7 +2,8 @@
 
 import { Warning } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Button, inputStyles } from "@/components/ui";
+import { inputStyles } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { UNDERSTOOD, type PickableModel } from "@/departments/model-warning";
 import { setModelsAction } from "./actions";
 
@@ -80,9 +81,9 @@ export function ModelPicker({
           {UNDERSTOOD}
         </label>
       )}
-      <Button variant="secondary" className="self-start">
+      <SubmitButton variant="secondary" className="self-start" pendingLabel="Saving…">
         Save models
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

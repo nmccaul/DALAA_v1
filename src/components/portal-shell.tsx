@@ -79,14 +79,36 @@ export function PortalShell({
   );
 }
 
+const PORTALS = [
+  { key: "admin", href: "/admin", label: "Admin portal", short: "Admin" },
+  { key: "superuser", href: "/superuser", label: "Superuser portal", short: "Superuser" },
+] as const;
+
 /**
- * The top bar's way across to the other portal. Only for super users: the
+ * The two portals as one two-part switch in the top bar, the current one
+ * highlighted (Nathan, 2026-12-07: "I'm still confused about the interaction
+ * between Super User Portal and Admin Portal"). Only for super users: the
  * layout decides whether to show it, and the other portal checks again.
  */
-export function PortalSwitch({ to }: { to: "admin" | "superuser" }) {
+export function PortalSwitch({ current }: { current: "admin" | "superuser" }) {
   return (
-    <Link href={`/${to}`} className="whitespace-nowrap text-accent-text hover:underline">
-      {to === "admin" ? "Admin portal" : "Superuser portal"}
-    </Link>
+    <nav aria-label="Portals" className="flex shrink-0 rounded-control border border-border-strong p-0.5 text-sm">
+      {PORTALS.map((p) => {
+        const here = p.key === current;
+        return (
+          <Link
+            key={p.key}
+            href={p.href}
+            aria-current={here ? "true" : undefined}
+            className={`rounded-control px-2.5 py-1 whitespace-nowrap ${
+              here ? "bg-accent font-bold text-white" : "text-accent-text hover:bg-subtle"
+            }`}
+          >
+            <span className="sm:hidden">{p.short}</span>
+            <span className="hidden sm:inline">{p.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

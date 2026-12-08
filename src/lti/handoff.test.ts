@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_COOKIE, signSession, verifySession } from "@/auth/session";
 import type { Db } from "@/db/types";
 import { testDb } from "@/test/db";
-import { createLoginCode, land, pendingLoginCode, redeemLoginCode } from "./handoff";
+import { createLoginCode, land, pendingLoginCode, redeemLoginCode, sessionOriginFor } from "./handoff";
 import { ltiPageHtml } from "./page";
 
 // The routes run against the test database and a cookie jar.
@@ -55,7 +55,7 @@ describe("LTI new-tab fallback", () => {
       [code],
     );
   const get = (route: string, code: string) => new Request(`${BASE}/api/lti/${route}?code=${encodeURIComponent(code)}`);
-  const signIn = (id: string) => h.jar.set(SESSION_COOKIE, { value: signSession(id, SECRET, now()), options: {} });
+  const signIn = (id: string) => h.jar.set(SESSION_COOKIE, { value: signSession(id, "canvas", SECRET, now()), options: {} });
 
   it("a code is used once", async () => {
     const code = await createLoginCode(db, userId, "/courses/c1");
@@ -116,13 +116,25 @@ describe("LTI new-tab fallback", () => {
     const res = await open(new Request(href));
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(`${BASE}/courses/c4`);
-    expect(verifySession(h.jar.get(SESSION_COOKIE)?.value, SECRET, now())).toBe(userId);
+    expect(verifySession(h.jar.get(SESSION_COOKIE)?.value, SECRET, now())).toEqual({ userId, origin: "canvas" });
 
     h.jar.clear();
     const again = await open(new Request(href));
     expect(again.status).toBe(410);
     expect(await again.text()).toContain("This link has expired");
     expect(h.jar.has(SESSION_COOKIE)).toBe(false);
+  });
+
+  it("a code for the admin portal starts a website session; a course page, a Canvas one", async () => {
+    const code = await createLoginCode(db, userId, "/admin/d/dept-1");
+    const res = await open(get("open", code));
+    expect(res.headers.get("location")).toBe(`${BASE}/admin/d/dept-1`);
+    expect(verifySession(h.jar.get(SESSION_COOKIE)?.value, SECRET, now())).toEqual({ userId, origin: "website" });
+
+    for (const path of ["/admin", "/admin?x=1", "/superuser/logs"]) expect(sessionOriginFor(path)).toBe("website");
+    for (const path of ["/", "/courses/c1", "/administer", "/activities/a1", "/settings"]) {
+      expect(sessionOriginFor(path)).toBe("canvas");
+    }
   });
 
   it("an expired code opens nothing", async () => {

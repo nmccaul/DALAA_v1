@@ -5,11 +5,13 @@ import type { ReactNode } from "react";
 import { requireSuperUser } from "@/auth/guards";
 import { LocalTime } from "@/components/local-time";
 import { PrioritySelect } from "@/components/priority-select";
-import { Button, PageHeader, inputStyles } from "@/components/ui";
+import { PageHeader, inputStyles } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db/client";
 import { setPriorityAction } from "@/feedback/actions";
 import type { FixStatus } from "@/feedback/fixes";
 import { feedbackBack } from "@/feedback/back";
+import { feedbackArea, placeLabel } from "@/feedback/area";
 import { kindLabel } from "@/feedback/report";
 import { getReport } from "@/feedback/store";
 import { resolveReportAction } from "../actions";
@@ -67,7 +69,10 @@ export default async function FeedbackReportPage({ params, searchParams }: PageP
           <Row label="Priority">
             <PrioritySelect id={report.id} priority={report.priority} action={setPriorityAction} />
           </Row>
-          <Row label="Page"><span className="font-mono text-sm" translate="no">{report.url}</span></Row>
+          <Row label="Page">
+            {placeLabel(feedbackArea(report.url))}
+            <span className="block font-mono text-sm" translate="no">{report.url}</span>
+          </Row>
           <Row label="Title">{context.title || "None"}</Row>
           <Row label="Screen">
             {context.viewport ? `${context.viewport.w} × ${context.viewport.h} at ${context.viewport.dpr}×, ${context.colorScheme}` : "Not captured"}
@@ -134,7 +139,7 @@ export default async function FeedbackReportPage({ params, searchParams }: PageP
               </label>
               {error && <p className="text-sm text-danger">That isn&apos;t a commit SHA. Leave it blank or paste the short SHA.</p>}
               {typeof from === "string" && <input type="hidden" name="from" value={from} />}
-              <Button>Mark resolved</Button>
+              <SubmitButton pendingLabel="Saving…">Mark resolved</SubmitButton>
             </form>
             </>
           )}

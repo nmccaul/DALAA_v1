@@ -2,13 +2,13 @@
  * "Your feedback" on the Help tab (feedback 3df5d2ca, 107d2eb9): every report
  * the signed-in person sent, and where each one stands, so they can see what
  * was fixed and check before sending the same thing twice. Only their own
- * reports; no screenshots, and none of the fixer's notes (they're written for
- * the team). An admin can also list everyone's there (D-042), the same rows
- * the Settings inbox reads. Release notes stay separate: they list what
+ * reports, super users included (everyone's are in the superuser portal's
+ * inbox, ralph T08); no screenshots, and none of the fixer's notes (they're
+ * written for the team). Release notes stay separate: they list what
  * changed, asked for or not.
  */
 
-import { feedbackReadableBy, feedbackSentBy, type Actor, type Scope } from "@/db/scope";
+import { feedbackSentBy, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import type { FixStatus } from "./fixes";
 import type { Kind, Priority } from "./report";
@@ -68,15 +68,7 @@ export function standing(r: Pick<MyReport, "status" | "resolvedAt" | "fixStatus"
 
 /** The actor's own reports, newest first. */
 export function listMyReports(db: Db, actor: Actor): Promise<MyReport[]> {
-  return listReportsIn(db, feedbackSentBy(actor, "f"));
-}
-
-/** Everyone's reports, newest first: an admin's view; nothing for anyone else. */
-export function listEveryonesReports(db: Db, actor: Actor): Promise<MyReport[]> {
-  return listReportsIn(db, feedbackReadableBy(actor));
-}
-
-function listReportsIn(db: Db, scope: Scope): Promise<MyReport[]> {
+  const scope = feedbackSentBy(actor, "f");
   return db.query<MyReport>(
     `select f.id, f.kind, f.priority, f.note, u.display_name as reporter, f.url, f.created_at as "createdAt", f.status, f.resolved_at as "resolvedAt",
             x.status as "fixStatus", x.updated_at as "fixAt", f.reporter_fixed_at as "reporterFixedAt"

@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const signedIn = await signInFromLaunch(database, result.claims);
   if (!signedIn.ok) return refused(signedIn.status, signedIn.error);
 
-  await startSession(signedIn.userId);
+  await startSession(signedIn.userId, "canvas");
   // A teacher's launch keeps the class list fresh, after the response (src/lti/roster.ts).
   if (signedIn.role === "instructor") {
     const { userId, courseId } = signedIn;

@@ -5,6 +5,7 @@ import { LocalTime } from "@/components/local-time";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { PRIORITY_TONE } from "@/components/priority-tone";
+import { feedbackArea, placeLabel } from "@/feedback/area";
 import { kindLabel, priorityLabel } from "@/feedback/report";
 import { listReports } from "@/feedback/store";
 
@@ -35,6 +36,7 @@ export default async function FeedbackReportsPage() {
                   <span className={`rounded-full border px-2 py-0.5 text-[13px] font-bold ${PRIORITY_TONE[r.priority ?? "none"]}`}>{priorityLabel(r.priority)}</span>
                   <span className="font-medium text-text">{kindLabel(r.kind)}</span>
                   <span>{r.reporter}</span>
+                  <span>{placeLabel(feedbackArea(r.url))}</span>
                   <span><LocalTime value={r.createdAt} /></span>
                   {r.status === "resolved" && <span className="rounded-control bg-accent-soft px-2 py-0.5">Resolved</span>}
                   {r.status === "open" && r.reporterFixedAt && (

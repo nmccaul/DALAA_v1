@@ -3,7 +3,8 @@ import Link from "next/link";
 import { listSuperAdmins } from "@/admin/team";
 import { requireSuperUser } from "@/auth/guards";
 import { Notices } from "@/components/portal-notices";
-import { Button, inputStyles, PageHeader } from "@/components/ui";
+import { inputStyles, PageHeader } from "@/components/ui";
+import { SubmitButton, SubmitRemoveButton } from "@/components/submit-button";
 import { db } from "@/db/client";
 import { departmentChoices, listAdmins, type DepartmentChoice } from "@/departments/admins";
 import { Panel } from "@/results/insights-charts";
@@ -46,7 +47,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/superuser
               ) : (
                 <form action={removeSuperUserAction}>
                   <input type="hidden" name="loginId" value={m.loginId} />
-                  <button className="text-sm text-danger hover:underline">Remove</button>
+                  <SubmitRemoveButton label="Remove" />
                 </form>
               )}
             </li>
@@ -57,7 +58,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/superuser
             <span className="text-sm font-bold">Add a super user</span>
             <input name="who" required type="email" placeholder="The email they'll sign in with" className={`${inputStyles} w-80 max-w-full`} />
           </label>
-          <Button variant="secondary">Add</Button>
+          <SubmitButton variant="secondary" pendingLabel="Adding…">Add</SubmitButton>
         </form>
       </Panel>
       <Panel title={`Department admins (${admins.length})`} note="Tick the departments each one manages, then Save.">
@@ -78,7 +79,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/superuser
                 </span>
                 <DepartmentTicks departments={departments} ticked={a.departmentIds} label={`Departments ${a.name} manages`} />
                 <span>
-                  <Button variant="secondary">Save</Button>
+                  <SubmitButton variant="secondary" pendingLabel="Saving…">Save</SubmitButton>
                 </span>
               </form>
             </li>
@@ -99,7 +100,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/superuser
               ))}
             </select>
           </label>
-          <Button variant="secondary">Add</Button>
+          <SubmitButton variant="secondary" pendingLabel="Adding…">Add</SubmitButton>
         </form>
       </Panel>
       <Panel title="Their sign-in" note="DALAA decides what someone can do; Supabase holds their password.">

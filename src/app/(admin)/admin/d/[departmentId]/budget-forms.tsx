@@ -1,4 +1,5 @@
-import { Button, inputStyles } from "@/components/ui";
+import { inputStyles } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { BUDGET_PERIODS, type Budget } from "@/departments/budget";
 import { setCourseBudgetAction, setDepartmentBudgetAction } from "./actions";
 
@@ -82,9 +83,9 @@ export function DepartmentBudgetForm({ departmentId, budget }: { departmentId: s
           <span className="block text-sm text-warn-text">Students in the middle of a chat will be cut off until the budget resets or is raised.</span>
         </span>
       </label>
-      <Button variant="secondary" className="self-start">
+      <SubmitButton variant="secondary" className="self-start" pendingLabel="Saving…">
         Save budget
-      </Button>
+      </SubmitButton>
     </form>
   );
 }
@@ -96,7 +97,7 @@ export function CourseBudgetForm({ departmentId, courseId, budget }: { departmen
       <input type="hidden" name="departmentId" value={departmentId} />
       <input type="hidden" name="courseId" value={courseId} />
       <Dollars value={budget.limit} label="Course limit" />
-      <Button variant="secondary">Save</Button>
+      <SubmitButton variant="secondary" pendingLabel="Saving…">Save</SubmitButton>
     </form>
   );
 }

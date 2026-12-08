@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { cache, type ReactNode } from "react";
 import { readableLoginId } from "@/auth/readable-id";
-import { Button, inputStyles } from "@/components/ui";
+import { inputStyles } from "@/components/ui";
+import { SubmitButton, SubmitRemoveButton } from "@/components/submit-button";
 import { ViewAsButton } from "@/components/view-as-button";
 import { db } from "@/db/client";
 import type { Actor } from "@/db/scope";
@@ -32,7 +33,7 @@ export function RemoveButton({ action, fields, label }: { action: (form: FormDat
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <button className="text-sm text-danger hover:underline">{label}</button>
+      <SubmitRemoveButton label={label} />
     </form>
   );
 }
@@ -96,7 +97,7 @@ export function AddPerson({ departmentId, label, placeholder }: { departmentId: 
         <span className="text-sm font-bold">{label}</span>
         <input name="who" required placeholder={placeholder} className={`${inputStyles} w-72 max-w-full`} />
       </label>
-      <Button variant="secondary">Add</Button>
+      <SubmitButton variant="secondary" pendingLabel="Adding…">Add</SubmitButton>
     </form>
   );
 }

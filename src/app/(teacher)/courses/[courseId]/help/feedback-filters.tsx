@@ -11,13 +11,11 @@ const select = "rounded-control border border-border-strong bg-surface px-2.5 py
  */
 export function FeedbackFilters({
   action,
-  mine,
   tab,
   sections,
   values,
 }: {
   action: string;
-  mine: boolean;
   tab: string | null;
   sections: { value: string; label: string }[];
   values: { section: string; type: string; priority: string };
@@ -31,7 +29,6 @@ export function FeedbackFilters({
       onSubmit={(e) => e.currentTarget.querySelectorAll("select").forEach((s) => (s.disabled = s.value === ""))}
       className="flex flex-wrap items-end gap-3"
     >
-      {mine && <input type="hidden" name="feedback" value="mine" />}
       {tab && <input type="hidden" name="tab" value={tab} />}
       {sections.length > 1 && (
         <label className="flex flex-col gap-1 text-[13px] font-medium text-muted">

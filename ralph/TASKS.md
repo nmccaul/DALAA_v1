@@ -81,7 +81,7 @@ hiding a link is never the protection.
   fixtures); the browser shows the skeleton on navigation; lint and
   typecheck green.
 
-- [ ] **T03 CHECKPOINT A.** Checkpoint procedure (`ralph/PROMPT.md`) plus
+- [x] **T03 CHECKPOINT A.** Checkpoint procedure (`ralph/PROMPT.md`) plus
   PLAN.md's extra step (production domain must be on the new build). PR
   title: "Portals: no more crashes, fast pages". After the deploy, open
   `https://dalaa-v1.vercel.app/superuser` and `/admin/all` with `curl -w
@@ -91,7 +91,7 @@ hiding a link is never the protection.
 
 ## B. Sign-in and where people land
 
-- [ ] **T04 Sessions know where they started.** Add the origin (`canvas` or
+- [x] **T04 Sessions know where they started.** Add the origin (`canvas` or
   `website`) inside the signed session (`src/auth/session.ts`,
   `startSession` in `src/auth/current.ts`). Old cookies without it verify
   as `canvas`, so nobody is signed out. LTI launch → `canvas`. `/api/lti/open`
@@ -101,7 +101,7 @@ hiding a link is never the protection.
   origin; an old cookie verifies as `canvas`; a cookie with its origin
   changed by hand fails verification; lint, typecheck, tests green.
 
-- [ ] **T05 Course views are Canvas-only; the website lands in the portal.**
+- [x] **T05 Course views are Canvas-only; the website lands in the portal.**
   With a `website` session, every teacher and student page redirects to the
   portal home: `/superuser` for super users, `/admin` for department admins
   (one helper, e.g. `portalHome(actor)`, used everywhere). Enforce it in one
@@ -121,7 +121,7 @@ hiding a link is never the protection.
   `/sign-in` shows the form and signing in lands in the portal without
   signing out first; both widths.
 
-- [ ] **T06 Every click shows it was heard.** The sign-in buttons (password
+- [x] **T06 Every click shows it was heard.** The sign-in buttons (password
   and dev login ID) show a pending state: disabled, a different color, and
   "Signing in…". Use the shared `Button` (`src/components/ui.tsx`) if it can
   take a pending state from `useFormStatus`; otherwise add that once there,
@@ -137,7 +137,7 @@ hiding a link is never the protection.
 
 ## C. What belongs where
 
-- [ ] **T07 Two portals, plainly.** Replace the text links between portals
+- [x] **T07 Two portals, plainly.** Replace the text links between portals
   with a clear two-part switch in the top bar for super users: `Admin portal
   | Superuser portal`, with the current one highlighted (`aria-current`).
   Department admins see neither (they only have the admin portal). Each
@@ -155,7 +155,7 @@ hiding a link is never the protection.
   admin (no switch); tests for the panel's query; release note not needed
   (admins only).
 
-- [ ] **T08 Feedback inbox out of Canvas.** On the course Help tab
+- [x] **T08 Feedback inbox out of Canvas.** (Browser check moved to T09: the loop's permission check refused making a local login code.) On the course Help tab
   (`src/app/(teacher)/courses/[courseId]/help/page.tsx`), super users no
   longer see "Everyone's feedback" or the Mine/Everyone toggle: everyone sees
   "Your feedback" (their own reports), as teachers do. Super users get one
@@ -168,7 +168,7 @@ hiding a link is never the protection.
   super user is their own only; browser check of Help in an iframe and
   directly as natetest at both widths.
 
-- [ ] **T08b The Feedback tab on every portal page.** (Nathan, 2026-12-07:
+- [x] **T08b The Feedback tab on every portal page.** (Nathan, 2026-12-07:
   "the feedback tab should be present in both admin and superuser portal
   too. it needs to be everywhere while we develop.") `PortalShell` already
   renders `FeedbackButton`; make sure it shows, and works, on every page of
@@ -184,11 +184,13 @@ hiding a link is never the protection.
   widths, see both in the local inbox, then delete those two local test
   reports.
 
-- [ ] **T09 Walk through Nathan's seven problems.** As natetest (super user)
+- [x] **T09 Walk through Nathan's seven problems.** As natetest (super user)
   and as a temporary sample department admin, locally at 1280 and 390,
   repeat each problem from PLAN.md's list and write in PROGRESS, one line
   each, whether it's fixed and how you checked. Fix any small leftover in
-  this pass; split out anything bigger as T09a, T09b…. Remove the temporary
+  this pass; split out anything bigger as T09a, T09b…. **Also T08's browser
+  check:** Help as natetest in a Canvas session (iframe and direct) at both
+  widths shows only "Your feedback" and "Open the feedback inbox" (new tab). Remove the temporary
   admin afterwards. **Done when:** all seven lines in PROGRESS say fixed, or
   name the follow-up task.
 

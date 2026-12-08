@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
+import { courseViewRedirect } from "@/auth/portal-home";
 import { inFrame } from "@/components/embed";
 import { FeedbackButton } from "@/components/feedback";
 import { Logo } from "@/components/logo";
@@ -9,11 +11,14 @@ import { signOut } from "../sign-in/actions";
  * The student shell: logo, who's signed in, and the activity. No areas to
  * navigate; a student is here for one thing. Wide enough for the chat and its
  * progress side by side; reading-width steps keep to `max-w-3xl` themselves. Inside Canvas (a frame) Canvas
- * draws the header, so only the activity shows (D-032).
+ * draws the header, so only the activity shows (D-032). Canvas-only: a
+ * website session goes to its portal instead (src/auth/portal-home.ts).
  */
 export default async function StudentLayout({ children }: LayoutProps<"/activities">) {
   const actor = await requireActor();
   const framed = await inFrame();
+  const away = courseViewRedirect(actor, framed);
+  if (away) redirect(away);
 
   return (
     <>
