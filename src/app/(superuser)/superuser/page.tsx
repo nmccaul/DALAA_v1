@@ -41,14 +41,18 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
   const recent = lastDays(RECENT_DAYS, now);
 
   const dayAgo = new Date(now.getTime() - 86_400_000);
-  const [day, summary, recentSpend, alert, teachers, departments, credits, feedback, latency] = await Promise.all([
+  // Two batches of at most five queries, so the page never asks for more
+  // connections than production's pool has (5): nine at once timed it out.
+  const [day, summary, recentSpend, alert, credits] = await Promise.all([
     spendSummary(db(), { billedTo: "dalaa" }, dayAgo, now),
     spendSummary(db(), filter, window.from, window.to),
     spendSummary(db(), { billedTo: "dalaa" }, recent.from, recent.to),
     dailyAlertUsd(db()),
+    gatewayCredits(),
+  ]);
+  const [teachers, departments, feedback, latency] = await Promise.all([
     listTeachers(db(), actor, weekWindow(now)),
     listDepartments(db(), actor),
-    gatewayCredits(),
     listReports(db(), actor),
     latencyByModel(db(), dayAgo, now),
   ]);

@@ -1,0 +1,30 @@
+diff --git a/node_modules/postgres/cjs/src/connection.js b/node_modules/postgres/cjs/src/connection.js
+index 07f6716..23f2388 100644
+--- a/node_modules/postgres/cjs/src/connection.js
++++ b/node_modules/postgres/cjs/src/connection.js
+@@ -561,7 +561,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+       if (needsTypes) {
+         initial.reserve && (initial = null)
+-        return fetchArrayTypes()
++        // DALAA patch: an un-awaited lookup that fails (a statement timeout, or the pool ended
++        // while connecting) was an unhandled rejection that ended the server (2026-12-07).
++        return fetchArrayTypes().catch(() => {})
+       }
+ 
+       initial && !initial.reserve && execute(initial)
+diff --git a/node_modules/postgres/src/connection.js b/node_modules/postgres/src/connection.js
+index 1b1cccd..0d04121 100644
+--- a/node_modules/postgres/src/connection.js
++++ b/node_modules/postgres/src/connection.js
+@@ -561,7 +561,9 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+       if (needsTypes) {
+         initial.reserve && (initial = null)
+-        return fetchArrayTypes()
++        // DALAA patch: an un-awaited lookup that fails (a statement timeout, or the pool ended
++        // while connecting) was an unhandled rejection that ended the server (2026-12-07).
++        return fetchArrayTypes().catch(() => {})
+       }
+ 
+       initial && !initial.reserve && execute(initial)

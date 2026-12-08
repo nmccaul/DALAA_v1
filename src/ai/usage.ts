@@ -58,55 +58,56 @@ const dayKey = (d: Date) =>
 export async function spendSummary(db: Db, filter: SpendFilter, from: Date, to: Date): Promise<SpendSummary> {
   const w = where(filter);
   const args = [from, to, ...w.values];
-  const [totals, days, purposes, models, courses, teachers, failures, backups] = await Promise.all([
-    db.query<{ usd: string; calls: number; failed: number; unknown: number }>(
-      `select coalesce(sum(cost_usd), 0)::text as usd, count(*)::int as calls,
-              (count(*) filter (where not ok))::int as failed,
-              (count(*) filter (where ok and cost_usd is null))::int as unknown
-       from ai_calls a where ${w.text}`,
-      args,
-    ),
-    db.query<{ day: string; usd: string; calls: number }>(
-      `select to_char(a.created_at at time zone '${CAP_TIME_ZONE}', 'YYYY-MM-DD') as day,
-              coalesce(sum(cost_usd), 0)::text as usd, count(*)::int as calls
-       from ai_calls a where ${w.text} group by 1`,
-      args,
-    ),
-    db.query<{ purpose: string; usd: string; calls: number }>(
-      `select purpose, coalesce(sum(cost_usd), 0)::text as usd, count(*)::int as calls
-       from ai_calls a where ${w.text} group by purpose`,
-      args,
-    ),
-    db.query<{ model: string; usd: string; calls: number }>(
-      `select model, coalesce(sum(cost_usd), 0)::text as usd, count(*)::int as calls
-       from ai_calls a where ${w.text} group by model`,
-      args,
-    ),
-    db.query<{ label: string; usd: string; calls: number }>(
-      `select coalesce(c.code || ' · ' || c.title, 'No course') as label, coalesce(sum(a.cost_usd), 0)::text as usd, count(*)::int as calls
-       from ai_calls a left join courses c on c.id = a.course_id where ${w.text} group by 1`,
-      args,
-    ),
-    db.query<{ label: string; usd: string; calls: number }>(
-      `select coalesce(u.display_name, 'DALAA (no course)') as label, coalesce(sum(a.cost_usd), 0)::text as usd, count(*)::int as calls
-       from ai_calls a left join users u on u.id = a.payer_id where ${w.text} group by 1`,
-      args,
-    ),
-    db.query<{ model: string; rate_limit: number; server: number; timeout: number; other: number }>(
-      `select model,
-              (count(*) filter (where error_kind = 'rate_limit'))::int as rate_limit,
-              (count(*) filter (where error_kind in ('server', 'credits')))::int as server,
-              (count(*) filter (where error_kind = 'timeout'))::int as timeout,
-              (count(*) filter (where error_kind is null or error_kind in ('refused', 'other')))::int as other
-       from ai_calls a where ${w.text} and not a.ok group by model`,
-      args,
-    ),
-    db.query<{ model: string; calls: number }>(
-      `select fell_back_from as model, count(*)::int as calls
-       from ai_calls a where ${w.text} and a.fell_back_from is not null group by 1`,
-      args,
-    ),
-  ]);
+  // One pass over the ledger, every breakdown a grouping set of it: the Overview
+  // reads three of these at once, and eight queries each swamped a pool of 5.
+  const rows = await db.query<{
+    kind: "total" | "day" | "purpose" | "model" | "course" | "teacher" | "backup";
+    key: string | null;
+    usd: string;
+    calls: number;
+    failed: number;
+    unknown: number;
+    rate_limit: number;
+    server: number;
+    timeout: number;
+    other: number;
+  }>(
+    `with x as (
+       select a.cost_usd, a.ok, a.error_kind, a.model, a.purpose, a.fell_back_from,
+              to_char(a.created_at at time zone '${CAP_TIME_ZONE}', 'YYYY-MM-DD') as day,
+              coalesce(c.code || ' · ' || c.title, 'No course') as course,
+              coalesce(u.display_name, 'DALAA (no course)') as teacher
+         from ai_calls a
+         left join courses c on c.id = a.course_id
+         left join users u on u.id = a.payer_id
+        where ${w.text}
+     )
+     select case when grouping(day) = 0 then 'day'
+                 when grouping(purpose) = 0 then 'purpose'
+                 when grouping(model) = 0 then 'model'
+                 when grouping(course) = 0 then 'course'
+                 when grouping(teacher) = 0 then 'teacher'
+                 when grouping(fell_back_from) = 0 then 'backup'
+                 else 'total' end as kind,
+            coalesce(day, purpose, model, course, teacher, fell_back_from) as key,
+            coalesce(sum(cost_usd), 0)::text as usd, count(*)::int as calls,
+            (count(*) filter (where not ok))::int as failed,
+            (count(*) filter (where ok and cost_usd is null))::int as unknown,
+            (count(*) filter (where not ok and error_kind = 'rate_limit'))::int as rate_limit,
+            (count(*) filter (where not ok and error_kind in ('server', 'credits')))::int as server,
+            (count(*) filter (where not ok and error_kind = 'timeout'))::int as timeout,
+            (count(*) filter (where not ok and (error_kind is null or error_kind in ('refused', 'other'))))::int as other
+       from x
+      group by grouping sets ((), (day), (purpose), (model), (course), (teacher), (fell_back_from))`,
+    args,
+  );
+  const of = (kind: (typeof rows)[number]["kind"]) => rows.filter((r) => r.kind === kind);
+  const totals = of("total")[0] ?? { usd: "0", calls: 0, failed: 0, unknown: 0 };
+  const line = (r: (typeof rows)[number]): SpendLine => ({ label: r.key!, usd: Number(r.usd), calls: r.calls });
+  const days = of("day").map((r) => ({ day: r.key!, usd: r.usd, calls: r.calls }));
+  const purposes = of("purpose").map((r) => ({ purpose: r.key!, usd: r.usd, calls: r.calls }));
+  const failures = of("model").filter((r) => r.failed > 0);
+  const backups = of("backup").filter((r) => r.key !== null).map((r) => ({ model: r.key!, calls: r.calls }));
 
   const byDay = new Map(days.map((d) => [d.day, d]));
   const daily: SpendSummary["daily"] = [];
@@ -133,17 +134,17 @@ export async function spendSummary(db: Db, filter: SpendFilter, from: Date, to: 
   const ranked = (lines: SpendLine[]) => lines.sort((a, b) => b.usd - a.usd || b.calls - a.calls);
 
   return {
-    usd: Number(totals[0].usd),
-    calls: totals[0].calls,
-    failedCalls: totals[0].failed,
-    unknownCostCalls: totals[0].unknown,
+    usd: Number(totals.usd),
+    calls: totals.calls,
+    failedCalls: totals.failed,
+    unknownCostCalls: totals.unknown,
     daily,
     byPurpose: ranked([...grouped.values()]),
-    byModel: ranked(models.map((m) => ({ label: m.model, usd: Number(m.usd), calls: m.calls }))),
-    byCourse: ranked(courses.map((c) => ({ label: c.label, usd: Number(c.usd), calls: c.calls }))),
-    byTeacher: ranked(teachers.map((t) => ({ label: t.label, usd: Number(t.usd), calls: t.calls }))),
+    byModel: ranked(of("model").map(line)),
+    byCourse: ranked(of("course").map(line)),
+    byTeacher: ranked(of("teacher").map(line)),
     failures: failures
-      .map((f) => ({ model: f.model, rateLimit: f.rate_limit, server: f.server, timeout: f.timeout, other: f.other }))
+      .map((f) => ({ model: f.key!, rateLimit: f.rate_limit, server: f.server, timeout: f.timeout, other: f.other }))
       .sort((a, b) => b.rateLimit + b.server + b.timeout + b.other - (a.rateLimit + a.server + a.timeout + a.other)),
     backups: backups.sort((a, b) => b.calls - a.calls),
   };

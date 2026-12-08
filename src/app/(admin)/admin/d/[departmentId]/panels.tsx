@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
 import { readableLoginId } from "@/auth/readable-id";
 import { Button, inputStyles } from "@/components/ui";
 import { ViewAsButton } from "@/components/view-as-button";
@@ -14,12 +14,16 @@ import { addMemberAction, removeMemberAction } from "./actions";
  * department here.
  */
 
-/** The department, for someone the page's guard has let in; a 404 if it's gone. */
-export async function departmentFor(actor: Actor, departmentId: string): Promise<DepartmentDetail> {
+/**
+ * The department, for someone the page's guard has let in; a 404 if it's gone.
+ * Once per request: the department layout and its page both ask, and without
+ * `cache` that's three queries twice over, at the same time.
+ */
+export const departmentFor = cache(async (actor: Actor, departmentId: string): Promise<DepartmentDetail> => {
   const dept = await getDepartment(db(), actor, departmentId);
   if (!dept) notFound();
   return dept;
-}
+});
 
 /** A small inline form button: remove someone or something. */
 export function RemoveButton({ action, fields, label }: { action: (form: FormData) => Promise<void>; fields: Record<string, string>; label: string }) {

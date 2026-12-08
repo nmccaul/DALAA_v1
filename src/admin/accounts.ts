@@ -59,28 +59,39 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
     departments: { id: string; name: string }[] | null;
     failures7: number;
   }>(
-    `select u.id, u.display_name, u.external_id, a.billing, a.key_status, a.paused_at is not null as paused,
-            (coalesce(a.own_key_allowed, false)
-             or exists (select 1 from department_members m join departments d on d.id = m.department_id
-                         where m.user_id = u.id and m.role = 'teacher' and d.own_key_allowed)) as own_key_allowed,
-            (select json_agg(json_build_object('id', d.id, 'name', d.name) order by d.name)
-               from department_members m join departments d on d.id = m.department_id
-              where m.user_id = u.id and m.role = 'teacher') as departments,
-            (select count(*) from ai_calls c
-              where c.payer_id = u.id and not c.ok and c.created_at > now() - interval '7 days')::int as failures7,
-            (select coalesce(sum(cost_usd), 0) from ai_calls c
-              where c.payer_id = u.id and c.created_at >= $${scope.values.length + 1}
-                and c.created_at < $${scope.values.length + 2})::text as week,
-            (select count(*) from course_members cm
-              where cm.user_id = u.id and cm.role = 'instructor' and cm.status = 'active')::int as courses,
-            (select max(created_at) from ai_calls c where c.payer_id = u.id) as last_call
+    // One grouped pass per table, joined in: five subqueries per user over
+    // ai_calls timed the superuser Overview out on production (2026-12-07).
+    `with calls as (
+       select payer_id,
+              (count(*) filter (where not ok and created_at > now() - interval '7 days'))::int as failures7,
+              coalesce(sum(cost_usd) filter (where created_at >= $${scope.values.length + 1}
+                                               and created_at < $${scope.values.length + 2}), 0) as week,
+              max(created_at) as last_call
+         from ai_calls where payer_id is not null group by payer_id
+     ), teaching as (
+       select user_id, count(*)::int as courses
+         from course_members where role = 'instructor' and status = 'active' group by user_id
+     ), depts as (
+       select m.user_id, bool_or(d.own_key_allowed) as own_key_allowed,
+              json_agg(json_build_object('id', d.id, 'name', d.name) order by d.name) as departments
+         from department_members m join departments d on d.id = m.department_id
+        where m.role = 'teacher' group by m.user_id
+     )
+     select u.id, u.display_name, u.external_id, a.billing, a.key_status, a.paused_at is not null as paused,
+            (coalesce(a.own_key_allowed, false) or coalesce(dp.own_key_allowed, false)) as own_key_allowed,
+            dp.departments,
+            coalesce(k.failures7, 0) as failures7,
+            coalesce(k.week, 0)::text as week,
+            coalesce(t.courses, 0) as courses,
+            k.last_call
        from users u
        left join ai_accounts a on a.user_id = u.id
+       left join calls k on k.payer_id = u.id
+       left join teaching t on t.user_id = u.id
+       left join depts dp on dp.user_id = u.id
       where (${scope.text})
-        and (a.user_id is not null
-             or exists (select 1 from course_members cm
-                         where cm.user_id = u.id and cm.role = 'instructor' and cm.status = 'active'))
-      order by last_call desc nulls last, u.display_name`,
+        and (a.user_id is not null or t.user_id is not null)
+      order by k.last_call desc nulls last, u.display_name`,
     [...scope.values, week.start, week.end],
   );
   return rows.map((r) => ({

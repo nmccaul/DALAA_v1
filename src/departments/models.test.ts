@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addModel, listModels, setCaution, setRank } from "@/ai/model-list";
+import { currentDefaultModels } from "@/ai/models";
 import { loadActor } from "@/auth/admit";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
@@ -98,6 +99,8 @@ describe("cautions and the warned picker (D-057)", () => {
       "meta/mystery": null,
       "openai/gpt-x": null,
     });
+    // The Models page passes the defaults it already has: same list, same warnings.
+    expect(await pickableModels(db, "chat", await currentDefaultModels(db))).toEqual(await pickableModels(db, "chat"));
   });
 
   it("refuses a cautioned or cheaper pick without the tick, and saves and logs it with the tick", async () => {
