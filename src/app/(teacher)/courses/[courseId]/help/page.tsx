@@ -1,15 +1,15 @@
-import { ArrowSquareOut, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PreviewNote } from "@/components/preview-note";
 import { can } from "@/auth/access";
 import { loadTaughtCourse } from "@/courses/load";
 import { db } from "@/db/client";
-import { feedbackArea, isTab, sectionsOf, TABS, type Place, type Tab } from "@/feedback/area";
-import { isPriority, KINDS, type Kind, type Priority } from "@/feedback/report";
+import { FeedbackFilters } from "@/components/feedback-filters";
+import { FeedbackTabPills } from "@/components/feedback-tab-pills";
+import { ReleaseNotes } from "@/components/release-notes";
+import { feedbackArea, sectionsOf, type Tab } from "@/feedback/area";
+import { filterHref, matches, readFilter, type FeedbackFilter } from "@/feedback/filter";
 import { listMyReports, standing } from "@/feedback/mine";
-import { noteDate, RELEASE_NOTES } from "@/help/release-notes";
-import { FeedbackFilters } from "./feedback-filters";
 import { GiveFeedback } from "./give-feedback";
 import { KindsOfActivities } from "./kinds-of-activities";
 import { YourFeedback } from "./your-feedback";
@@ -29,8 +29,7 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
   const reports = all.filter((r) => matches(r, filter));
   const openIn = (tab: Tab | null) => all.filter((r) => (tab === null || r.place.tab === tab) && !standing(r).done).length;
   const base = `/courses/${course.id}/help`;
-  const href = (f: Partial<Filter>) => filterHref(base, { ...filter, ...f });
-  const pills: { key: Tab | null; label: string }[] = [{ key: null, label: "All" }, ...TABS];
+  const href = (f: Partial<FeedbackFilter>) => filterHref(base, { ...filter, ...f }, "#feedback");
 
   const section = "flex flex-col gap-3 border-t border-border pt-6 first:border-t-0 first:pt-0";
   return (
@@ -76,26 +75,7 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
         )}
         {all.length > 0 && (
           <>
-            <nav aria-label="Feedback by tab" className="flex flex-wrap gap-1.5 text-sm">
-              {pills.map((t) => {
-                const on = t.key === filter.tab;
-                const open = openIn(t.key);
-                return (
-                  <Link
-                    key={t.label}
-                    href={href({ tab: t.key, section: null })}
-                    aria-current={on ? "page" : undefined}
-                    className={`rounded-full border px-3 py-1 ${
-                      on
-                        ? "border-accent bg-accent text-white"
-                        : `border-border-strong hover:bg-subtle ${open === 0 ? "text-muted" : "text-accent-text"}`
-                    }`}
-                  >
-                    {t.label} <span className={on ? "" : "text-muted"}>{open}</span>
-                  </Link>
-                );
-              })}
-            </nav>
+            <FeedbackTabPills current={filter.tab} openIn={openIn} href={(tab) => href({ tab, section: null })} />
             <FeedbackFilters
               action={`${base}#feedback`}
               tab={filter.tab}
@@ -109,64 +89,8 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
 
       <section className={section}>
         <h3 className="text-lg font-bold">Latest release notes</h3>
-        {/* One row per day, newest open; the rest fold away so the list stays short (Nathan, 2026-11-18). */}
-        <ol className="flex flex-col divide-y divide-border rounded-panel border border-border">
-          {RELEASE_NOTES.map((note, i) => (
-            <li key={note.date}>
-              <details open={i === 0} className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-subtle [&::-webkit-details-marker]:hidden">
-                  <CaretRight size={14} weight="bold" aria-hidden className="shrink-0 text-muted transition-transform group-open:rotate-90" />
-                  <span className="font-bold">{noteDate(note.date)}</span>
-                  <span className="ml-auto text-sm text-muted">
-                    {note.changes.length} {note.changes.length === 1 ? "change" : "changes"}
-                  </span>
-                </summary>
-                <ul className="flex list-disc flex-col gap-1 pr-4 pb-4 pl-12">
-                  {note.changes.map((change) => (
-                    <li key={change}>{change}</li>
-                  ))}
-                </ul>
-              </details>
-            </li>
-          ))}
-        </ol>
+        <ReleaseNotes />
       </section>
     </div>
   );
-}
-
-type Filter = { tab: Tab | null; section: string | null; type: Kind | null; priority: Priority | "none" | null };
-
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
-
-/** The feedback filters from the address; anything unknown is ignored. */
-function readFilter(q: Record<string, string | string[] | undefined>): Filter {
-  const tab = isTab(q.tab) ? q.tab : null;
-  const section = one(q.section);
-  const type = one(q.type);
-  const priority = one(q.priority);
-  return {
-    tab,
-    section: tab && section && sectionsOf(tab).some((x) => x.key === section) ? section : null,
-    type: KINDS.some((k) => k.value === type) ? (type as Kind) : null,
-    priority: priority === "none" || isPriority(priority) ? priority : null,
-  };
-}
-
-function matches(r: { place: Place; kind: Kind; priority: Priority | null }, f: Filter): boolean {
-  if (f.tab && r.place.tab !== f.tab) return false;
-  if (f.section && r.place.section !== f.section) return false;
-  if (f.type && r.kind !== f.type) return false;
-  if (f.priority && (r.priority ?? "none") !== f.priority) return false;
-  return true;
-}
-
-function filterHref(base: string, f: Filter): string {
-  const p = new URLSearchParams();
-  if (f.tab) p.set("tab", f.tab);
-  if (f.section) p.set("section", f.section);
-  if (f.type) p.set("type", f.type);
-  if (f.priority) p.set("priority", f.priority);
-  const query = p.toString();
-  return `${base}${query ? `?${query}` : ""}#feedback`;
 }

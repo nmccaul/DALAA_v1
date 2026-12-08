@@ -5,27 +5,65 @@ import { LocalTime } from "@/components/local-time";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { PRIORITY_TONE } from "@/components/priority-tone";
-import { feedbackArea, placeLabel } from "@/feedback/area";
+import { FeedbackFilters } from "@/components/feedback-filters";
+import { FeedbackTabPills } from "@/components/feedback-tab-pills";
+import { ReleaseNotes } from "@/components/release-notes";
+import { feedbackArea, placeLabel, sectionsOf, type Tab } from "@/feedback/area";
+import { filterHref, matches, readFilter, type FeedbackFilter } from "@/feedback/filter";
 import { kindLabel, priorityLabel } from "@/feedback/report";
 import { listReports } from "@/feedback/store";
 
 export const metadata: Metadata = { title: "Feedback reports" };
 
-/** Every report from the feedback button, newest first. Super users only (D-057). */
-export default async function FeedbackReportsPage() {
+const BASE = "/superuser/feedback";
+
+/**
+ * Every report from the feedback button, newest first, with the same filters
+ * as the course Help tab (course tab, section, type, priority) plus open or
+ * resolved; then the release notes (Nathan, 2026-12-08). Super users only
+ * (D-057).
+ */
+export default async function FeedbackReportsPage({ searchParams }: PageProps<"/superuser/feedback">) {
   const actor = await requireSuperUser();
-  const reports = await listReports(db(), actor);
-  const open = reports.filter((r) => r.status === "open").length;
+  const filter = readFilter(await searchParams);
+  const all = (await listReports(db(), actor)).map((r) => ({ ...r, place: feedbackArea(r.url) }));
+  const reports = all.filter((r) => matches(r, filter));
+  const open = all.filter((r) => r.status === "open").length;
+  const openIn = (tab: Tab | null) => all.filter((r) => (tab === null || r.place.tab === tab) && r.status === "open").length;
+  const href = (f: Partial<FeedbackFilter>) => filterHref(BASE, { ...filter, ...f });
+  const filtered = reports.length < all.length;
 
   return (
     <>
       <PageHeader
         title="Feedback reports"
-        description={reports.length ? `${open} open of ${reports.length}. Newest first.` : undefined}
+        description={all.length ? `${open} open of ${all.length}. Newest first.` : undefined}
       />
-      {reports.length === 0 ? (
+      {all.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <FeedbackTabPills current={filter.tab} openIn={openIn} href={(tab) => href({ tab, section: null })} />
+          <FeedbackFilters
+            action={BASE}
+            tab={filter.tab}
+            sections={filter.tab ? sectionsOf(filter.tab).map((x) => ({ value: x.key, label: x.label })) : []}
+            values={{ section: filter.section ?? "", type: filter.type ?? "", priority: filter.priority ?? "", status: filter.status ?? "" }}
+            withStatus
+          />
+          {filtered && (
+            <p className="text-sm text-muted">
+              Showing {reports.length} of {all.length}.{" "}
+              <Link href={BASE} className="text-accent-text hover:underline">Clear filters</Link>
+            </p>
+          )}
+        </div>
+      )}
+      {all.length === 0 ? (
         <EmptyState title="No reports yet">
           When someone uses the Feedback button on any page, what they wrote and a picture of the page show up here.
+        </EmptyState>
+      ) : reports.length === 0 ? (
+        <EmptyState title="Nothing matches these filters">
+          <Link href={BASE} className="text-accent-text hover:underline">Clear filters</Link> to see every report.
         </EmptyState>
       ) : (
         <ul className="flex flex-col divide-y divide-border rounded-panel border border-border bg-surface">
@@ -50,6 +88,12 @@ export default async function FeedbackReportsPage() {
           ))}
         </ul>
       )}
+
+      <section aria-labelledby="release-notes" className="flex flex-col gap-3 border-t border-border pt-6">
+        <h2 id="release-notes" className="text-xl font-bold">Release notes</h2>
+        <p className="text-muted">What changed for teachers, as they see it on the Help tab in Canvas.</p>
+        <ReleaseNotes />
+      </section>
     </>
   );
 }
