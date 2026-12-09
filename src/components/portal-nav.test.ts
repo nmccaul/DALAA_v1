@@ -95,6 +95,7 @@ describe("superuserNav", () => {
       "/superuser/logs",
       "/superuser/deleted",
       "/superuser/feedback",
+      "/superuser/release-notes",
       "/superuser/models",
       "/superuser/departments",
       "/superuser/people",

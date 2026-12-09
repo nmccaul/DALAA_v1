@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   UsersThree,
   Wallet,
+  Megaphone,
 } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -31,6 +32,7 @@ const ICONS: Record<PortalIcon, Icon> = {
   changes: ClockCounterClockwise,
   teachers: ChalkboardTeacher,
   admins: ShieldCheck,
+  releases: Megaphone,
 };
 
 /**
