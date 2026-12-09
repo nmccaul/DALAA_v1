@@ -10,6 +10,7 @@ import {
   ChalkboardTeacher,
   ChartBar,
   CheckSquareOffset,
+  Compass,
   CurrencyDollar,
   Student,
 } from "@phosphor-icons/react/dist/ssr";
@@ -122,4 +123,6 @@ export const USE_CASES: NavGroup = {
 
 export const STORIES: NavItem = { label: "Institution Stories", href: "/stories", icon: BookOpenText };
 
-export const MENU: readonly NavEntry[] = [PRODUCT, INTEGRATIONS, STORIES, USE_CASES];
+export const APPROACH: NavItem = { label: "Our approach", href: "/approach", icon: Compass };
+
+export const MENU: readonly NavEntry[] = [PRODUCT, INTEGRATIONS, STORIES, USE_CASES, APPROACH];

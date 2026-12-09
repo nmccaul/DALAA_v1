@@ -104,7 +104,7 @@ function Dropdown({ group }: { group: NavGroup }) {
   const wide = group.intro ? "w-[min(56rem,calc(100vw-12rem))]" : "w-[min(52rem,calc(100vw-12rem))]";
   return (
     <details ref={ref} className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-control px-3 py-2 hover:text-accent-text group-open:text-accent-text [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-control whitespace-nowrap px-3 py-2 hover:text-accent-text group-open:text-accent-text [&::-webkit-details-marker]:hidden">
         {group.label}
         <CaretDown size={14} weight="regular" aria-hidden className="transition-transform group-open:rotate-180" />
       </summary>
@@ -121,7 +121,7 @@ function MobileMenu() {
   const ref = useRef<HTMLDetailsElement>(null);
   useDismiss(ref);
   return (
-    <details ref={ref} className="md:hidden">
+    <details ref={ref} className="lg:hidden">
       <summary
         aria-label="Menu"
         className="flex cursor-pointer list-none items-center rounded-control p-2 text-text hover:bg-subtle [&::-webkit-details-marker]:hidden"
@@ -167,7 +167,7 @@ export function SiteHeader() {
         <Link href="/" aria-label="dala home" className="shrink-0">
           <Logo height={34} />
         </Link>
-        <nav aria-label="Site" className="relative hidden h-full items-center text-base text-text md:flex">
+        <nav aria-label="Site" className="relative hidden h-full items-center text-base text-text lg:flex">
           {MENU.map((entry) =>
             isGroup(entry) ? (
               <Dropdown key={entry.label} group={entry} />
@@ -182,7 +182,7 @@ export function SiteHeader() {
           <Link href="/sign-in" className="hidden rounded-control px-3 py-2 text-sm font-medium whitespace-nowrap text-muted hover:text-text xl:block">
             Sign in
           </Link>
-          <span className="hidden lg:block">
+          <span className="hidden xl:block">
             <Link href="/tour" className={outlineButton}>
               Product tour
             </Link>
