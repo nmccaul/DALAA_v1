@@ -7,7 +7,6 @@ import { db } from "@/db/client";
 import { PRIORITY_TONE } from "@/components/priority-tone";
 import { FeedbackFilters } from "@/components/feedback-filters";
 import { FeedbackTabPills } from "@/components/feedback-tab-pills";
-import { ReleaseNotes } from "@/components/release-notes";
 import { feedbackArea, placeLabel, sectionsOf, type Tab } from "@/feedback/area";
 import { filterHref, matches, readFilter, type FeedbackFilter } from "@/feedback/filter";
 import { kindLabel, priorityLabel } from "@/feedback/report";
@@ -20,8 +19,7 @@ const BASE = "/superuser/feedback";
 /**
  * Every report from the feedback button, newest first, with the same filters
  * as the course Help tab (course tab, section, type, priority) plus open or
- * resolved; then the release notes (Nathan, 2026-12-08). Super users only
- * (D-057).
+ * resolved. Release notes have their own tab. Super users only (D-057).
  */
 export default async function FeedbackReportsPage({ searchParams }: PageProps<"/superuser/feedback">) {
   const actor = await requireSuperUser();
@@ -88,12 +86,6 @@ export default async function FeedbackReportsPage({ searchParams }: PageProps<"/
           ))}
         </ul>
       )}
-
-      <section aria-labelledby="release-notes" className="flex flex-col gap-3 border-t border-border pt-6">
-        <h2 id="release-notes" className="text-xl font-bold">Release notes</h2>
-        <p className="text-muted">What changed for teachers, as they see it on the Help tab in Canvas.</p>
-        <ReleaseNotes />
-      </section>
     </>
   );
 }

@@ -17,6 +17,7 @@ export const PORTAL_ICONS = [
   "changes",
   "teachers",
   "admins",
+  "releases",
 ] as const;
 export type PortalIcon = (typeof PORTAL_ICONS)[number];
 

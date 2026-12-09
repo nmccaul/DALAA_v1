@@ -14,6 +14,7 @@ export function superuserNav(): PortalGroup[] {
         { href: "/superuser/logs", label: "Logs", icon: "logs" },
         { href: "/superuser/deleted", label: "Deleted activities", icon: "changes" },
         { href: "/superuser/feedback", label: "Feedback", icon: "feedback" },
+        { href: "/superuser/release-notes", label: "Release notes", icon: "releases" },
         { href: "/superuser/models", label: "Models", icon: "models" },
         { href: "/superuser/departments", label: "Departments", icon: "departments" },
         { href: "/superuser/people", label: "People", icon: "people" },
