@@ -72,22 +72,86 @@ export function Heading({ title, children, center = false }: { title: string; ch
   );
 }
 
-export function Hero({ eyebrow, title, children, aside }: { eyebrow?: string; title: string; children: ReactNode; aside?: ReactNode }) {
+export function Hero({ eyebrow, title, children, aside, sparkle = false }: { eyebrow?: string; title: ReactNode; children: ReactNode; aside?: ReactNode; sparkle?: boolean }) {
   return (
-    <section className={`mx-auto grid max-w-7xl items-center gap-12 px-4 pt-14 pb-16 sm:px-6 md:pt-20 lg:pb-24 ${aside ? "lg:grid-cols-[5fr_6fr]" : ""}`}>
-      <div className="flex min-w-0 flex-col gap-6">
-        {eyebrow && <p className="text-sm font-medium text-accent-text">{eyebrow}</p>}
-        <h1 className="max-w-[20ch] font-display text-4xl leading-[1.06] font-semibold tracking-tight text-balance md:text-5xl lg:text-[3.5rem]">
-          {title}
-        </h1>
-        <div className="flex max-w-[48ch] flex-col gap-4 text-lg text-muted">{children}</div>
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Walkthrough />
-          <TourLink />
+    <div className="hero-band relative isolate overflow-hidden">
+      <div aria-hidden className="hero-dots pointer-events-none absolute inset-y-0 left-0 -z-10 w-2/3" />
+      {sparkle && (
+        /* eslint-disable-next-line @next/next/no-img-element -- the brand mark as decoration */
+        <img src="/brand/dala-mark.svg" alt="" aria-hidden className="pointer-events-none absolute -top-16 -right-40 -z-10 hidden w-[34rem] opacity-[0.07] lg:block" />
+      )}
+      <section className={`mx-auto grid max-w-7xl items-center gap-12 px-4 pt-14 pb-16 sm:px-6 md:pt-20 lg:pb-24 ${aside ? "lg:grid-cols-[5fr_6fr]" : ""}`}>
+        <div className="hero-rise flex min-w-0 flex-col gap-6">
+          {eyebrow && <p className="text-sm font-medium text-accent-text">{eyebrow}</p>}
+          <h1 className="max-w-[20ch] font-display text-4xl leading-[1.06] font-semibold tracking-tight text-balance md:text-5xl lg:text-[3.5rem]">
+            {title}
+          </h1>
+          <div className="flex max-w-[48ch] flex-col gap-4 text-lg text-muted">{children}</div>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Walkthrough />
+            <TourLink />
+          </div>
+        </div>
+        {aside}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The home hero's visual: the student's chat in a window, the teacher's
+ * gradebook floating over it, and where it runs. Every layer is a real
+ * screenshot (D-051); the gradebook is a crop of results.png.
+ */
+export function HeroCollage() {
+  return (
+    <div className="relative min-w-0 pt-6 lg:pt-0 lg:pb-10 lg:pl-8">
+      <div className="hero-rise [animation-delay:120ms]">
+        <div className="rounded-2xl border border-border bg-surface shadow-[0_40px_80px_-40px_rgb(29_78_216/0.45)] transition-transform duration-500 ease-out lg:[transform:perspective(1800px)_rotateY(-7deg)] lg:hover:[transform:perspective(1800px)_rotateY(-3deg)_translateY(-4px)]">
+          <div aria-hidden className="flex gap-1.5 border-b border-border px-4 py-3">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="size-2.5 rounded-full bg-border-strong" />
+            ))}
+          </div>
+          <Image
+            src="/landing/chat.png"
+            alt="A student in a Study Chat, explaining a reading to the AI"
+            width={1200}
+            height={750}
+            priority
+            sizes="(min-width: 1024px) 40rem, 100vw"
+            className="w-full rounded-b-2xl"
+          />
         </div>
       </div>
-      {aside}
-    </section>
+
+      <div className="hero-rise absolute top-0 left-4 [animation-delay:320ms] lg:-top-5 lg:left-0">
+        <span className="flex items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-sm font-medium shadow-[0_12px_32px_-16px_rgb(16_26_51/0.35)]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+          <img src="/integrations/canvas.svg" alt="" className="size-5" />
+          Runs inside Canvas
+        </span>
+      </div>
+
+      <div className="hero-rise relative z-10 mx-auto -mt-10 w-[88%] [animation-delay:480ms] sm:w-[22rem] lg:absolute lg:bottom-0 lg:-left-10 lg:mt-0">
+        <figure className="hero-drift overflow-hidden rounded-panel border border-border bg-surface shadow-[0_30px_60px_-30px_rgb(16_26_51/0.5)]">
+          <figcaption className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-sm font-medium">
+            <Check size={16} weight="bold" aria-hidden className="text-accent-text" />
+            Grades with evidence, in your gradebook
+          </figcaption>
+          <div className="relative aspect-[700/335] overflow-hidden">
+            <Image
+              src="/landing/results.png"
+              alt="The teacher's gradebook: each student's score for the activity"
+              width={1200}
+              height={750}
+              sizes="40rem"
+              className="absolute top-[-91%] left-[-16.6%] w-[171.4%] max-w-none"
+            />
+          </div>
+        </figure>
+      </div>
+    </div>
   );
 }
 

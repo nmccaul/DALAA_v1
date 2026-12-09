@@ -25,7 +25,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Faq, type Qa } from "@/components/marketing/faq";
 import { LMSES, lmsLogo } from "@/components/marketing/nav";
-import { BudgetVisual, CallToAction, Heading, Hero, ShotPanel, outlineButton } from "@/components/marketing/page-blocks";
+import { BudgetVisual, CallToAction, Heading, Hero, HeroCollage, ShotPanel, outlineButton } from "@/components/marketing/page-blocks";
 import { RoleTabs, type Role } from "@/components/marketing/role-tabs";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -193,11 +193,35 @@ export function Landing() {
       <main id="main">
         <Hero
           eyebrow="Piloting with BYU instructors, Winter 2027"
-          title="Assignments built for the age of AI."
-          aside={<ShotPanel name="chat" alt="A student in a Study Chat, explaining a reading to the AI" priority />}
+          title={
+            <>
+              Assignments built for the <span className="text-accent">age of AI.</span>
+            </>
+          }
+          aside={<HeroCollage />}
+          sparkle
         >
           <p>Students talk your material through with an AI that questions them. You see what each one understood, inside Canvas.</p>
         </Hero>
+
+        {/* Where it runs */}
+        <section aria-label="Learning platforms" className="border-y border-border bg-surface">
+          <div className="mx-auto flex max-w-7xl flex-col items-center gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:justify-between">
+            <p className="text-sm text-muted">
+              <span className="font-medium text-text">Built for Canvas.</span> More learning platforms on the way.
+            </p>
+            <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+              {LMSES.map((l) => (
+                <li key={l.slug} className={`flex items-center gap-2 text-sm font-medium ${l.live ? "text-text" : "text-muted opacity-70"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+                  <img src={lmsLogo(l)} alt="" className={`size-6 object-contain ${l.live ? "" : "grayscale"}`} />
+                  {l.name.replace(" by Instructure", "")}
+                  {!l.live && <span className="sr-only">(coming soon)</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         {/* The gap dala fills */}
         <section className="bg-bg">
@@ -284,15 +308,6 @@ export function Landing() {
                   </span>
                 </div>
               ))}
-              <p className="pt-2 text-sm text-muted">Coming soon</p>
-              <ul className="grid grid-cols-3 gap-3">
-                {LMSES.filter((l) => !l.live).map((l) => (
-                  <li key={l.slug} className="flex h-16 items-center justify-center rounded-panel bg-surface p-3" title={l.name}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
-                    <img src={lmsLogo(l)} alt={l.name} className="max-h-8 max-w-full object-contain opacity-70 grayscale" />
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
         </section>
