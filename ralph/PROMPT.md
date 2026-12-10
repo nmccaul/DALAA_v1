@@ -38,8 +38,11 @@ Nobody is watching, and nobody will answer questions until morning. Do exactly
    this Mac is another version. One test file (`attempts/store`)
    is sometimes flaky only in the full parallel run: rerun that file alone
    before treating it as broken. CI is the real gate at checkpoints.
-2. Commit with explicit paths (`git add <paths>`, never `git add -A`). Use a
-   plain, descriptive message. **No `Co-Authored-By` trailer and no "Generated
+2. Add a line to `src/help/release-notes.ts` under today's date for every
+   change someone will notice: a plain string for teachers, `{ for: "admins"
+   | "team" | "public", text }` for department admins, the DALAA team or the
+   public site (CLAUDE.md). Commit with explicit paths (`git add <paths>`,
+   never `git add -A`). Use a plain, descriptive message. **No `Co-Authored-By` trailer and no "Generated
    with Claude" line.**
 3. Push the branch: `git push -u origin <branch>`.
 4. In `ralph/TASKS.md`, mark the task `[x]` (or update its attempts / BLOCKED).
@@ -58,6 +61,9 @@ Nobody is watching, and nobody will answer questions until morning. Do exactly
    never prints the URL). It must end with `migrations up to date`.
 4. Open or reuse a PR from `<branch>` to `main` (`gh pr create` /
    `gh pr view`). The body summarizes what's in it. No Claude attribution.
+   CI's `release-note` check fails a PR with visible changes and no release
+   note; if nothing in it is visible, add `Release note: none, <why>` on a
+   line of its own in the body.
    Turn on auto-merge with `gh pr merge --auto --merge` (Nathan's standing
    authorization, 2026-11-08/09: build, apply migrations, merge on green CI,
    deploy); GitHub merges when the required `ci-ok` check passes. Then wait

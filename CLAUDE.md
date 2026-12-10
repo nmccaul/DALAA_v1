@@ -205,8 +205,15 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
 - Record product decisions in `docs/DECISIONS.md` (dated, with who decided);
   update `docs/PRD.md` when direction changes. Don't leave decisions only in chat.
 - Small PRs (aim < 400 changed lines).
-- A change a teacher would notice adds a plain-language line to
-  `src/help/release-notes.ts` (the Help tab's release notes) in the same PR.
+- **Every PR updates the release notes** (Nathan, 2026-12-09): a plain-language
+  line in `src/help/release-notes.ts` under that day's date, in the same PR.
+  A plain string is for teachers (the Help tab in Canvas); `{ for: "admins" |
+  "team" | "public", text }` for department admins, the DALAA team, or the
+  public website. The superuser portal's Release notes shows them all. Only a
+  PR that changes nothing anyone sees (a refactor, logging) skips it, with a
+  line in its description: `Release note: none, <why>`. CI's `release-note`
+  check enforces one or the other (`scripts/check-release-note.sh`); docs,
+  tests and CI changes don't need either.
 
 ## Contributors other than Nathan (read this first)
 

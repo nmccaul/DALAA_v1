@@ -1,5 +1,16 @@
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
-import { groupReleaseNotes, noteDate, RELEASE_NOTES, type ReleaseNote } from "@/help/release-notes";
+import {
+  AUDIENCES,
+  audienceLabel,
+  audienceOf,
+  groupReleaseNotes,
+  noteDate,
+  notesFor,
+  RELEASE_NOTES,
+  textOf,
+  type Audience,
+  type ReleaseNote,
+} from "@/help/release-notes";
 
 const count = (n: number) => `${n} ${n === 1 ? "change" : "changes"}`;
 const summary = "flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-subtle [&::-webkit-details-marker]:hidden";
@@ -7,11 +18,25 @@ const summary = "flex cursor-pointer list-none items-center gap-3 px-4 py-3 hove
 const monthCaret = <CaretRight size={14} weight="bold" aria-hidden className="shrink-0 text-muted transition-transform group-open/month:rotate-90" />;
 const dayCaret = <CaretRight size={14} weight="bold" aria-hidden className="shrink-0 text-muted transition-transform group-open/day:rotate-90" />;
 
-function Changes({ note }: { note: ReleaseNote }) {
+const TAG: Record<Audience, string> = {
+  teachers: "border-accent/40 text-accent-text",
+  admins: "border-warn-text/40 text-warn-text",
+  team: "border-border-strong text-muted",
+  public: "border-border-strong text-text",
+};
+
+function Changes({ note, labelled }: { note: ReleaseNote; labelled: boolean }) {
   return (
     <ul className="flex list-disc flex-col gap-1 pr-4 pb-4 pl-12">
       {note.changes.map((change) => (
-        <li key={change}>{change}</li>
+        <li key={textOf(change)}>
+          {labelled && (
+            <span className={`mr-2 inline-block rounded-full border px-2 text-[12px] font-bold whitespace-nowrap ${TAG[audienceOf(change)]}`}>
+              {audienceLabel(audienceOf(change))}
+            </span>
+          )}
+          {textOf(change)}
+        </li>
       ))}
     </ul>
   );
@@ -20,10 +45,18 @@ function Changes({ note }: { note: ReleaseNote }) {
 /**
  * What's new (Nathan, 2026-11-18 and 2026-12-08): the most recent day open,
  * then every earlier day folded away by month, each month opening to its
- * days. On the course Help tab and the superuser portal's Feedback.
+ * days. The course Help tab shows teachers' lines only; the superuser
+ * portal's Release notes shows every audience, each line labelled.
  */
-export function ReleaseNotes({ notes = RELEASE_NOTES }: { notes?: readonly ReleaseNote[] }) {
-  const { latest, months } = groupReleaseNotes(notes);
+export function ReleaseNotes({
+  notes = RELEASE_NOTES,
+  audiences = AUDIENCES.map((a) => a.key),
+}: {
+  notes?: readonly ReleaseNote[];
+  audiences?: readonly Audience[];
+}) {
+  const { latest, months } = groupReleaseNotes(notesFor(notes, audiences));
+  const labelled = audiences.length > 1;
   if (!latest) return <p className="text-muted">No release notes yet.</p>;
   return (
     <div className="flex flex-col gap-3">
@@ -32,7 +65,7 @@ export function ReleaseNotes({ notes = RELEASE_NOTES }: { notes?: readonly Relea
           <span className="font-bold">{noteDate(latest.date)}</span>
           <span className="ml-auto text-sm text-muted">{count(latest.changes.length)}</span>
         </div>
-        <Changes note={latest} />
+        <Changes note={latest} labelled={labelled} />
       </div>
 
       {months.length > 0 && (
@@ -56,7 +89,7 @@ export function ReleaseNotes({ notes = RELEASE_NOTES }: { notes?: readonly Relea
                           <span>{noteDate(note.date)}</span>
                           <span className="ml-auto text-sm text-muted">{count(note.changes.length)}</span>
                         </summary>
-                        <Changes note={note} />
+                        <Changes note={note} labelled={labelled} />
                       </details>
                     </li>
                   ))}

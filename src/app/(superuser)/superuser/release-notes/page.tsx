@@ -6,15 +6,16 @@ import { ReleaseNotes } from "@/components/release-notes";
 export const metadata: Metadata = { title: "Release notes" };
 
 /**
- * What changed for teachers, as they see it on the Help tab in Canvas
+ * Every change, for every audience, each line labelled
  * (src/help/release-notes.ts). Its own tab since 2026-12-09 (Nathan); it
- * used to sit under the feedback reports. Super users only (D-057).
+ * used to sit under the feedback reports. Teachers see their own lines on
+ * the Help tab in Canvas. Super users only (D-057).
  */
 export default async function ReleaseNotesPage() {
   await requireSuperUser();
   return (
     <>
-      <PageHeader title="Release notes" description="What changed for teachers, as they see it on the Help tab in Canvas." />
+      <PageHeader title="Release notes" description="Every change, for teachers, department admins, the DALAA team and the website. Teachers see their lines on the Help tab in Canvas." />
       <ReleaseNotes />
     </>
   );
