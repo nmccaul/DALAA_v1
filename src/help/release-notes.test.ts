@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupReleaseNotes, noteDate, noteMonth, RELEASE_NOTES } from "./release-notes";
+import { AUDIENCES, audienceOf, groupReleaseNotes, noteDate, noteMonth, notesFor, RELEASE_NOTES, textOf } from "./release-notes";
 
 describe("release notes", () => {
   it("are dated YYYY-MM-DD, newest first, one entry per day, none empty", () => {
@@ -38,5 +38,24 @@ describe("release notes", () => {
   it("put every note somewhere exactly once", () => {
     const { latest, months } = groupReleaseNotes(RELEASE_NOTES);
     expect([latest!, ...months.flatMap((m) => m.notes)]).toEqual([...RELEASE_NOTES]);
+  });
+
+  it("give every line some text and a known audience", () => {
+    const keys = AUDIENCES.map((a) => a.key);
+    for (const n of RELEASE_NOTES)
+      for (const c of n.changes) {
+        expect(textOf(c).trim(), n.date).not.toBe("");
+        expect(keys, n.date).toContain(audienceOf(c));
+      }
+  });
+
+  it("show each audience only its own lines, dropping days with none (plain lines are teachers')", () => {
+    const notes = [
+      { date: "2026-12-09", changes: [{ for: "team" as const, text: "t" }] },
+      { date: "2026-12-08", changes: ["a", { for: "admins" as const, text: "b" }] },
+    ];
+    expect(notesFor(notes, ["teachers"])).toEqual([{ date: "2026-12-08", changes: ["a"] }]);
+    expect(notesFor(notes, ["admins", "team"]).map((n) => n.changes.map(textOf))).toEqual([["t"], ["b"]]);
+    expect(notesFor(notes, AUDIENCES.map((a) => a.key))).toEqual(notes);
   });
 });

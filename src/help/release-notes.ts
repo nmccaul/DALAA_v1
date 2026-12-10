@@ -1,16 +1,63 @@
 /**
- * What's new, for teachers: the Help tab's "Latest release notes". Newest
- * first, one entry per day something a teacher can see changed, in plain
- * language (no PR numbers, no internal names). Add a line here in the same PR
- * as the change; the test keeps the list in order.
+ * What's new: every change anyone can see, newest first, one entry per day,
+ * in plain language (no PR numbers, no internal names). **Every PR adds a
+ * line here** (Nathan, 2026-12-09), unless it changes nothing anyone sees
+ * (docs, tests, CI); then its description says `Release note: none` and why,
+ * and CI checks one or the other (`scripts/check-release-note.sh`).
+ *
+ * Each line is for one audience. A plain string is for teachers, the Help
+ * tab's "Latest release notes" in Canvas. The others are written as
+ * `{ for, text }`. The superuser portal's Release notes shows them all, each
+ * with its audience.
  */
 
-export type ReleaseNote = { date: string; changes: string[] };
+/** Who a change is for: teachers in Canvas, department admins (admin portal), the DALAA team (superuser portal, operations), or visitors to the public website. */
+export type Audience = "teachers" | "admins" | "team" | "public";
+
+export type Change = string | { for: Exclude<Audience, "teachers">; text: string };
+
+export type ReleaseNote = { date: string; changes: Change[] };
+
+export const AUDIENCES: readonly { key: Audience; label: string }[] = [
+  { key: "teachers", label: "Teachers" },
+  { key: "admins", label: "Department admins" },
+  { key: "team", label: "DALAA team" },
+  { key: "public", label: "Website" },
+];
+
+export const audienceOf = (c: Change): Audience => (typeof c === "string" ? "teachers" : c.for);
+export const textOf = (c: Change): string => (typeof c === "string" ? c : c.text);
+export const audienceLabel = (a: Audience) => AUDIENCES.find((x) => x.key === a)!.label;
+
+/** Only the changes for these audiences; a day left with none is dropped. */
+export function notesFor(notes: readonly ReleaseNote[], audiences: readonly Audience[]): ReleaseNote[] {
+  return notes.flatMap((n) => {
+    const changes = n.changes.filter((c) => audiences.includes(audienceOf(c)));
+    return changes.length ? [{ date: n.date, changes }] : [];
+  });
+}
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-09",
+    changes: [
+      { for: "team", text: "Release notes have their own tab in the superuser portal, after Feedback, and now cover every audience: teachers, department admins, the DALAA team and the website. Each line says whom it's for." },
+      { for: "public", text: "New \"Our approach\" page: what dala believes about AI in learning, how teachers stay in charge, how student work stays private, and who we are." },
+      { for: "public", text: "The home page's top section is livelier: a soft blue glow, real screenshots of a student chat and the gradebook layered together, and the LMSs dala works with." },
+    ],
+  },
+  {
     date: "2026-12-08",
-    changes: ["Help → Latest release notes shows the most recent day's changes; earlier ones are folded away by month, so the list stays short."],
+    changes: [
+      "Help → Latest release notes shows the most recent day's changes; earlier ones are folded away by month, so the list stays short.",
+      "dala has a new logo: the word \"dala\" with two blue sparkles, also on the browser tab.",
+      { for: "admins", text: "The admin and superuser portals no longer fail with \"Something went wrong\" after the page sits for a while, and their pages open in about a second. A loading outline shows the moment you click." },
+      { for: "admins", text: "Signing in on the website takes you straight to your portal, even if you've opened DALAA from Canvas in the same browser. Course pages only open inside Canvas. The Sign in button shows \"Signing in…\" while it works, and so does every Save or Add button in the portals." },
+      { for: "admins", text: "The yellow Feedback tab is on every portal page, so you can report a problem from wherever you are." },
+      { for: "team", text: "A clearer switch between the admin portal and the superuser portal, a Departments panel on the superuser Overview, and the feedback inbox only in the superuser portal: in Canvas, super users see their own reports like any teacher." },
+      { for: "team", text: "Superuser Feedback has the Help tab's filters (course tab, section, type, priority) plus open or resolved; the filters are kept in the address, so a filtered list can be shared." },
+      { for: "public", text: "The public website grew into a full site in dala's new colors: Product, Integrations, Use cases and Institution stories menus, a redesigned home page with the headline \"Assignments built for the age of AI\", and every inner page in the same style." },
+    ],
   },
   {
     date: "2026-12-07",
@@ -19,6 +66,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
       "A department can now choose to stop AI when its budget is spent. If that happens to your course, a notice on every page says so and whom to ask; students see that the chat can't reply right now, and the message doesn't count against them. If the DALAA team pauses your department, you'll see that too, with the reason. Budgets that only warn still only warn.",
       "Setup → AI and usage now only shows things: what your course's AI cost, your department's budget and who manages it. If you manage the department, \"Open admin portal\" opens it in a new tab, where budgets and AI models are changed. The daily message limit per student moved to Setup → Activity defaults.",
       "DALAA no longer asks how to pay for AI the first time you open it from Canvas, and DALAA preferences no longer has a weekly limit or a DALAA credit balance: your course's AI is paid from its department's budget, and you'll only hear about it if that budget runs low.",
+      "Fixed: opening DALAA sometimes took minutes, or never finished. A page now answers within seconds, or says it couldn't load so you can try again.",
+      { for: "admins", text: "The admin portal is organized by department: Overview, Budget, Models, Teachers & courses, Admins and Changes, with a department switcher at the top left. Budgets can run by week, month or term, and can stop AI when spent. Model picks warn when a model is cheaper than DALAA's default or the DALAA team has flagged it." },
+      { for: "team", text: "The superuser portal is its own place, at /superuser: Overview, Logs (every AI call, with how long it took), Feedback, Models (with a caution per model), Departments (create, pause, make a teacher self-governing) and People (tick which departments each admin manages). Courses with no other department are in the DALAA department." },
+      { for: "team", text: "A deleted activity can be restored from Deleted activities, with its students' chats and grades, and every change to a grade is kept, so an earlier score can always be found." },
+      { for: "team", text: "Production is backed up every night, encrypted, and each backup is checked by restoring it. Preview builds use a separate staging database, and the test sign-in is off on the live site." },
     ],
   },
   {

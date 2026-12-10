@@ -89,7 +89,7 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
 
       <section className={section}>
         <h3 className="text-lg font-bold">Latest release notes</h3>
-        <ReleaseNotes />
+        <ReleaseNotes audiences={["teachers"]} />
       </section>
     </div>
   );

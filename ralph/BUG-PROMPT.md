@@ -25,8 +25,10 @@ exactly **one report**, record what you did, then stop.
 
 ## 3. Act on what you found
 - **Real bug, reproduced:** `git checkout -b fix/feedback-<short> origin/main`.
-  Write the failing test first, then the fix. `npm run lint && npm run
-  typecheck && npm test` must pass. Commit with explicit paths, message ends
+  Write the failing test first, then the fix, and a line in
+  `src/help/release-notes.ts` under today's date saying what's fixed, for
+  whoever hit it (CLAUDE.md; a plain string is for teachers). `npm run lint &&
+  npm run typecheck && npm test` must pass. Commit with explicit paths, message ends
   `(feedback <short>)`, push, `gh pr create --base main` with the short id in
   the title and what you reproduced in the body. Then decide if it's **small**:
   all checks green, no migration, nothing under `src/auth/`, `src/lti/`,
