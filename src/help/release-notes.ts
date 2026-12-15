@@ -41,6 +41,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-15",
     changes: [
+      "Filters on Activities, next to Search: tick a kind, a status, in Canvas or not, or your tags. Choices in one section show any of them; choices in different sections must all match. What you ticked shows as chips under the search box and stays when you reload the page.",
       "Tag your activities: Tags… on an activity's ⋮ menu. Your tags are yours in all your courses, and show on each row. To let others who teach a course see and use them there, turn on \"Share my tags\" on that course's Setup tab.",
       "Drag an activity by its handle to reorder it or move it to another group, and the order changes in Canvas too. With the keyboard, the up and down arrows move it within its group. Something already in Canvas can't be dragged to \"Not in Canvas yet\"; the list says why while you hold it there.",
       "Move to… on an activity's ⋮ menu moves it to another Canvas assignment group, in Canvas too. Moving one that isn't in Canvas yet into a group doesn't assign it: DALAA asks \"Assign it now?\", and until then it shows \"Not assigned yet\" in red. Assign's \"Students can see it now\" now sets the green check too.",

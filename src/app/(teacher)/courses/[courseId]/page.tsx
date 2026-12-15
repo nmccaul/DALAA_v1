@@ -10,7 +10,9 @@ import { courseTagging, type Tag } from "@/activities/tags";
 import { listCourseActivities, listOtherCourseActivities, type ActivityRow, type OtherCourseActivity } from "@/activities/queries";
 import { loginIdLabel } from "@/auth/login-id";
 import { ActivityMenu } from "@/components/activity-menu";
-import { ListSearch, NoMatches, SearchBox, SearchGroup, SearchItem } from "@/components/list-search";
+import { FilterChips, FilterPopover } from "@/components/filter-popover";
+import type { Facets, FilterSection } from "@/components/list-filter";
+import { ListSearch, NoMatches, SearchBox, SearchGroup, SearchItem, WhenUnfiltered, type ListFilter } from "@/components/list-search";
 import { LocalTime } from "@/components/local-time";
 import { RowMenu } from "@/components/row-menu";
 import { Button, EmptyState, rowMenuItem } from "@/components/ui";
@@ -106,6 +108,12 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
 
   const canvas = await courseCanvasLayout(db(), actor, course.id);
   const groups = groupActivities(activities, "layout" in canvas ? canvas.layout : null);
+  const facets = new Map(activities.map((a) => [a.id, facetsOf(a, tagging.on.get(a.id) ?? [])]));
+  const filter: ListFilter = {
+    sections: filterSections(activities, tagging.tags),
+    rows: activities.map((a) => ({ text: a.title, facets: facets.get(a.id)! })),
+    noun: "activities",
+  };
   // Move to… needs Canvas's groups; without them there's nowhere to move.
   const canvasGroups = "layout" in canvas ? canvas.layout.groups.map((g) => ({ id: String(g.id), name: g.name })) : [];
   // Just moved into a Canvas group without being assigned (Move to…): ask once.
@@ -118,14 +126,18 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
   const remind = showsReminder(activities.some((a) => a.assigned), drafts, (await cookies()).get(REMINDER_COOKIE)?.value);
 
   return (
-    <ListSearch className="flex flex-col gap-4">
+    <ListSearch className="flex flex-col gap-4" filter={filter}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SearchBox placeholder="Search for activity" />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <SearchBox placeholder="Search for activity" />
+          <FilterPopover />
+        </div>
         <div className="flex items-center gap-3">
           {kindsLink}
           {create}
         </div>
       </div>
+      <FilterChips />
       {remind && <DraftReminder draftIds={drafts} href={activityListPath(course.id)} />}
       {q.deleted && (
         <p role="status" className="rounded-control bg-accent-soft px-4 py-3 text-accent-text">
@@ -165,6 +177,7 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
           empty={emptyText(g.key, assignOn)}
           // Dragging needs Canvas's groups, as Move to… does; "In Canvas" (not found there) takes no drops.
           dropInto={canvasGroups.length > 0 && g.key !== "in-canvas" ? course.id : null}
+          facets={facets}
         >
           {(a, module) => (
             <CourseRow
@@ -181,7 +194,7 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
         </ActivityGroup>
       ))}
       {canvasGroups.length > 0 && <MoveStatus />}
-      <NoMatches texts={activities.map((a) => a.title)} noun="activities" />
+      <NoMatches texts={filter.rows.map((r) => r.text)} facets={filter.rows.map((r) => r.facets)} noun="activities" />
     </ListSearch>
   );
 }
@@ -189,6 +202,38 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
 /** The Canvas group id behind a list group's key ("group-<id>"), or null for "In Canvas" and "Not in Canvas yet". */
 function canvasGroupOf(key: string): string | null {
   return key.startsWith("group-") ? key.slice("group-".length) : null;
+}
+
+/** The filter popover's sections (D-061): only kinds the course has, and tags the teacher sees here. */
+function filterSections(activities: readonly ActivityRow[], tags: readonly Tag[]): FilterSection[] {
+  const kinds = [...new Set(activities.map((a) => describeActivity(a).label))].sort();
+  return [
+    { key: "kind", title: "Kind", options: kinds.map((k) => ({ value: k, label: k })) },
+    {
+      key: "status",
+      title: "Status",
+      options: [
+        { value: "draft", label: "Draft (not finished)" },
+        { value: "ready", label: "Ready, not published" },
+        { value: "published", label: "Published" },
+      ],
+    },
+    {
+      key: "canvas",
+      title: "Canvas",
+      options: [
+        { value: "in", label: "In Canvas" },
+        { value: "out", label: "Not in Canvas yet" },
+      ],
+    },
+    { key: "tag", title: "Tags", options: tags.map((t) => ({ value: t.id, label: t.mine ? t.name : `${t.name} · ${t.owner}'s` })) },
+  ];
+}
+
+/** What a row has in each filter section, from what's stored: its kind, publish state, Canvas, and tags. */
+function facetsOf(a: ActivityRow, tagIds: readonly string[]): Facets {
+  const status = a.status === "published" ? "published" : whatsMissing(a).length === 0 ? "ready" : "draft";
+  return { kind: [describeActivity(a).label], status: [status], canvas: [a.assigned ? "in" : "out"], tag: tagIds };
 }
 
 /** What an empty group says. A Canvas group with no activities says nothing; Canvas lists its other assignments. */
@@ -203,18 +248,22 @@ function emptyText(key: string, assignOn: boolean): string | null {
 /**
  * One group of the list, like a Canvas assignment group (D-061): its name,
  * its share of the grade when Canvas weights groups, and how many activities
- * it holds, then its rows. While searching it hides when none of its rows match.
+ * it holds, then its rows. While searching or filtering it hides when none of
+ * its rows match, and an empty one hides.
  * `dropInto`: the course, when rows can be dragged into it.
  */
 function ActivityGroup({
   group: g,
   empty,
   dropInto,
+  facets,
   children,
 }: {
   group: ListGroup<ActivityRow>;
   empty: string | null;
   dropInto: string | null;
+  /** Each activity's filter facets, by id. */
+  facets: Map<string, Facets>;
   children: (a: ActivityRow, module: string | null) => ReactNode;
 }) {
   const count = `${g.rows.length} ${g.rows.length === 1 ? "activity" : "activities"}`;
@@ -232,7 +281,7 @@ function ActivityGroup({
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {g.rows.map(({ activity: a, module }) => (
-            <SearchItem key={a.id} text={a.title}>
+            <SearchItem key={a.id} text={a.title} facets={facets.get(a.id)}>
               {children(a, module)}
             </SearchItem>
           ))}
@@ -253,7 +302,13 @@ function ActivityGroup({
   ) : (
     plain
   );
-  return g.rows.length === 0 ? section : <SearchGroup texts={g.rows.map((r) => r.activity.title)}>{section}</SearchGroup>;
+  return g.rows.length === 0 ? (
+    <WhenUnfiltered>{section}</WhenUnfiltered>
+  ) : (
+    <SearchGroup texts={g.rows.map((r) => r.activity.title)} facets={g.rows.map((r) => facets.get(r.activity.id)!)}>
+      {section}
+    </SearchGroup>
+  );
 }
 
 /**
