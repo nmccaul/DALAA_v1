@@ -65,11 +65,15 @@ type ToolScreens = {
   /**
    * The Edit Activity popup's name and points (D-061): `parts` are the
    * numbers its points add up from (rubric criteria), and `apply` gives the
-   * settings a new title and parts. Without it the popup edits the due date only.
+   * settings a new title and parts, or why it can't (settings it can't read,
+   * or parts its own limits refuse). Without it the popup edits the due date only.
    */
   quickEdit?: {
     parts: (settings: Record<string, unknown>) => number[];
-    apply: (settings: Record<string, unknown>, change: { title: string; parts: number[] }) => Record<string, unknown>;
+    apply: (
+      settings: Record<string, unknown>,
+      change: { title: string; parts: number[] },
+    ) => { settings: Record<string, unknown> } | { reason: string };
   };
   /** What's still missing before students can take it, in plain sentences; empty when its settings are complete. */
   unfinished?: (settings: unknown) => string[];
