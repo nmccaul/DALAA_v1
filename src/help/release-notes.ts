@@ -39,6 +39,10 @@ export function notesFor(notes: readonly ReleaseNote[], audiences: readonly Audi
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-15",
+    changes: ["Disconnect Canvas now asks first, and says what stops working until you connect again."],
+  },
+  {
     date: "2026-12-09",
     changes: [
       { for: "team", text: "Release notes have their own tab in the superuser portal, after Feedback, and now cover every audience: teachers, department admins, the DALAA team and the website. Each line says whom it's for." },
