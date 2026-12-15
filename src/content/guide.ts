@@ -13,7 +13,7 @@ import { getTaughtCourse } from "@/courses/queries";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import type { ContentInput } from "./read";
-import { copyTo, saveTo, type SaveResult } from "./store";
+import { copyTo, saveTo, type SaveOptions, type SaveResult } from "./store";
 
 export type Guide = { name: string; body: string };
 
@@ -26,8 +26,9 @@ export async function saveGuide(
   courseId: string,
   creationKey: string,
   input: ContentInput,
+  options: SaveOptions = {},
 ): Promise<SaveResult> {
-  return saveTo(db, "course_guides", actor, courseId, creationKey, input);
+  return saveTo(db, "course_guides", actor, courseId, creationKey, input, options);
 }
 
 /** A course's guide, for its teachers; null for anyone else or a made-up id. */

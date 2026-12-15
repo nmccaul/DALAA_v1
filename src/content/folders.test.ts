@@ -162,6 +162,16 @@ describe("material folders", () => {
     expect(await listFolders(db, prof, course)).toEqual([]);
   });
 
+  it("deletes a folder whose only material is in Trash, moving that to the top level", async () => {
+    const unit = await folder("Unit 1");
+    const reading = await saveContent(db, prof, course, randomUUID(), paste("Case"));
+    if (!reading.ok) throw new Error("setup");
+    await moveMaterials(db, prof, course, [{ seenBy: "students", id: reading.content.id }], unit);
+    await db.query("update course_content set trashed_at = now() where id = $1", [reading.content.id]);
+    expect(await deleteFolder(db, prof, course, unit)).toEqual({ ok: true });
+    expect((await listCourseMaterials(db, prof, course))[0]).toMatchObject({ folderId: null, trashedAt: expect.any(Date) });
+  });
+
   it("says who last changed a material: who added it, then who edited it", async () => {
     const coTeacher = await actor("coteacher");
     await db.query("insert into course_members (course_id, user_id, role) values ($1, $2, 'instructor')", [course, coTeacher.userId]);
@@ -188,14 +198,18 @@ describe("folderView", () => {
     date: new Date(0),
     modifiedBy: null,
     folderId,
+    draft: false,
+    trashedAt: null,
+    hasFile: false,
     url: null,
     savedId: canvas ? null : name,
     canvas: canvas ? { kind: "page", url: name } : null,
   });
-  const rows = [row("top", null), row("in unit", "unit1"), row("in week", "week1"), row("elsewhere", "unit2"), row("canvas page", null, true)];
+  const trashed = { ...row("trashed", null), trashedAt: new Date(0) };
+  const rows = [row("top", null), row("in unit", "unit1"), row("in week", "week1"), row("elsewhere", "unit2"), row("canvas page", null, true), trashed];
   const names = (list: { name: string }[]) => list.map((r) => r.name);
 
-  it("lists a place's own folders and materials; Canvas items only under From Canvas", () => {
+  it("lists a place's own folders and materials, not what's in Trash; Canvas items only under From Canvas", () => {
     const top = folderView(rows, folders, null, false);
     expect(names(top.subfolders)).toEqual(["Unit 1", "Unit 2"]);
     expect(names(top.listed)).toEqual(["top"]);
@@ -205,6 +219,7 @@ describe("folderView", () => {
   });
 
   it("searches everywhere unless told to stay in this folder and the folders inside it", () => {
+    // Search covers Trash too; the filter shows it only when asked (list-filter's hidden choices).
     expect(names(folderView(rows, folders, "unit1", false).searched)).toEqual(names(rows));
     const within = folderView(rows, folders, "unit1", true);
     expect(names(within.searched)).toEqual(["in unit", "in week"]);

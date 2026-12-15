@@ -2,16 +2,10 @@
 
 import { FolderPlus } from "@phosphor-icons/react";
 import { usePathname, useRouter } from "next/navigation";
-import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, type ReactNode } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, buttonStyles, inputStyles, rowMenuItem } from "@/components/ui";
-import { createFolderAction, moveMaterialsAction, renameFolderAction, type FolderState, type MoveMaterialsState } from "./actions";
-
-/** The form the ticked rows' checkboxes belong to (their `form` attribute). */
-export const BULK_FORM = "bulk-materials";
-
-/** Where Move… can put materials: the top level (`id` ""), then each folder, indented by `depth`. */
-export type Destination = { id: string; name: string; depth: number };
+import { createFolderAction, renameFolderAction, type FolderState } from "./actions";
 
 const dialogStyles =
   "m-auto w-[min(28rem,calc(100vw-2rem))] rounded-panel border border-border bg-surface p-0 text-text shadow-xl backdrop:bg-black/40";
@@ -107,157 +101,6 @@ export function RenameFolder({ courseId, folderId, name }: { courseId: string; f
       save="Rename"
       triggerClass={rowMenuItem}
       trigger="Rename…"
-    />
-  );
-}
-
-/** The checkboxes in rows that belong to the bulk form. */
-const ticks = () => Array.from(document.querySelectorAll<HTMLInputElement>(`input[name="items"][form="${BULK_FORM}"]`));
-
-/**
- * Move… (D-062): a dialog of destinations. With `item`, it moves that one
- * row (its ⋮ menu); without, the ticked rows, whose checkboxes belong to
- * its form, and it unticks them once they've moved.
- */
-function MoveDialog({
-  courseId,
-  destinations,
-  item,
-  trigger,
-  triggerClass,
-  disabled = false,
-  onMoved,
-}: {
-  courseId: string;
-  destinations: Destination[];
-  item?: string;
-  trigger: ReactNode;
-  triggerClass: string;
-  disabled?: boolean;
-  onMoved?: (state: MoveMaterialsState) => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const router = useRouter();
-  const [state, action] = useActionState(moveMaterialsAction, {});
-  useEffect(() => {
-    if (!state.at) return;
-    dialog.current?.close();
-    onMoved?.(state);
-    router.refresh();
-    // Only a new move (`at`) closes the dialog.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.at]);
-  return (
-    <>
-      <button type="button" className={triggerClass} disabled={disabled} onClick={() => dialog.current?.showModal()}>
-        {trigger}
-      </button>
-      <dialog ref={dialog} aria-labelledby={titleId} className={dialogStyles}>
-        <form id={item ? undefined : BULK_FORM} action={action} className="flex flex-col gap-4 p-6">
-          <h2 id={titleId} className="font-display text-xl font-semibold">
-            Move to a folder
-          </h2>
-          <input type="hidden" name="courseId" value={courseId} />
-          {item && <input type="hidden" name="items" value={item} />}
-          <fieldset className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto">
-            <legend className="sr-only">Folder</legend>
-            {destinations.map((d) => (
-              <label key={d.id || "top"} className="flex items-center gap-2" style={{ paddingLeft: `${d.depth * 1.25}rem` }}>
-                <input type="radio" name="folderId" value={d.id} required />
-                {d.name}
-              </label>
-            ))}
-          </fieldset>
-          {state.error && (
-            <p role="alert" className="text-danger">
-              {state.error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => dialog.current?.close()}>
-              Cancel
-            </Button>
-            <SubmitButton pendingLabel="Moving…">Move</SubmitButton>
-          </div>
-        </form>
-      </dialog>
-    </>
-  );
-}
-
-/** Move to… on one material's ⋮ menu. */
-export function MoveOne({ courseId, destinations, item }: { courseId: string; destinations: Destination[]; item: string }) {
-  return (
-    <MoveDialog
-      courseId={courseId}
-      destinations={destinations}
-      item={item}
-      triggerClass={rowMenuItem}
-      trigger="Move to…"
-    />
-  );
-}
-
-/** How many rows are ticked, of how many showing, kept up to date as boxes change (or rows come and go). */
-function useTicked() {
-  const [{ count, total }, setCount] = useState({ count: 0, total: 0 });
-  useEffect(() => {
-    const recount = () => {
-      const all = ticks();
-      const ticked = all.filter((t) => t.checked).length;
-      setCount((was) => (was.count === ticked && was.total === all.length ? was : { count: ticked, total: all.length }));
-    };
-    document.addEventListener("change", recount);
-    const observer = new MutationObserver(recount);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      document.removeEventListener("change", recount);
-      observer.disconnect();
-    };
-  }, []);
-  return { count, total };
-}
-
-/** The bar above the table: how many rows are ticked, and Move… for them. */
-export function BulkBar({ courseId, destinations }: { courseId: string; destinations: Destination[] }) {
-  const { count } = useTicked();
-  const [said, setSaid] = useState("");
-  return (
-    <div className="flex min-h-[41px] flex-wrap items-center gap-3">
-      <span className="text-sm text-muted">{count === 0 ? "Tick materials to move them." : `${count} selected`}</span>
-      <MoveDialog
-        courseId={courseId}
-        destinations={destinations}
-        onMoved={(state) => {
-          for (const t of ticks()) t.checked = false;
-          document.dispatchEvent(new Event("change"));
-          setSaid(`Moved ${state.moved} ${state.moved === 1 ? "material" : "materials"}.`);
-        }}
-        triggerClass={buttonStyles.secondary}
-        disabled={count === 0}
-        trigger="Move…"
-      />
-      <span role="status" className="text-sm text-accent-text">
-        {said}
-      </span>
-    </div>
-  );
-}
-
-/** The header's box: ticks or unticks every row showing. */
-export function SelectAll() {
-  const { count, total } = useTicked();
-  return (
-    <input
-      type="checkbox"
-      aria-label="Select all materials showing"
-      disabled={total === 0}
-      checked={total > 0 && count === total}
-      onChange={(e) => {
-        for (const t of ticks()) t.checked = e.target.checked;
-        document.dispatchEvent(new Event("change"));
-      }}
     />
   );
 }

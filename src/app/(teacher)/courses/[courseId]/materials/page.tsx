@@ -3,9 +3,10 @@ import { Folder as FolderIcon, FolderSimpleLock } from "@phosphor-icons/react/di
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import type { Tag } from "@/activities/tags";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { FilterChips, FilterPopover } from "@/components/filter-popover";
-import type { FilterSection } from "@/components/list-filter";
+import type { Facets, FilterSection } from "@/components/list-filter";
 import { ListSearch, NoMatches, SearchBox, SearchItem, WhenFiltered, WhenUnfiltered, type ListFilter } from "@/components/list-search";
 import { LocalTime } from "@/components/local-time";
 import { RowMenu } from "@/components/row-menu";
@@ -13,22 +14,70 @@ import { SeenByPill } from "@/components/seen-by-pill";
 import { rowMenuItem } from "@/components/ui";
 import { AI_ONLY_EXPLAINED } from "@/content/guide-label";
 import { folderTrail, folderView, FROM_CANVAS, listFolders, placeOf, type Folder } from "@/content/folders";
+import { materialTagging } from "@/content/material-tags";
+import { emptyMaterialTrash, TRASH_DAYS } from "@/content/material-trash";
 import { CANVAS_PROBLEM, loadMaterialRows, SOURCE_LABEL, type MaterialRow } from "@/content/materials";
 import { SOURCE_FILTERS } from "@/content/material-sources";
 import { loadTaughtCourse } from "@/courses/load";
+import { setupPath } from "@/courses/setup-paths";
 import { db } from "@/db/client";
-import { deleteFolderAction, deleteMaterialAction } from "./actions";
-import { BULK_FORM, BulkBar, MoveOne, NewFolder, RenameFolder, SearchOnlyIn, SelectAll, type Destination } from "./folder-controls";
+import { deleteFolderAction, markCheckedAction } from "./actions";
+import { BulkBar, RestoreButton, RowActions, SeenBySwitch, SelectAll, TrashNotice, type BulkProps, type Destination } from "./bulk-actions";
+import { NewFolder, RenameFolder, SearchOnlyIn } from "./folder-controls";
 import { MaterialsMenu } from "./materials-menu";
 
 export const metadata: Metadata = { title: "Materials" };
 
-/** The Type filter (D-062): only kinds the course has. */
-const typeSection = (rows: readonly MaterialRow[]): FilterSection => ({
-  key: "type",
-  title: "Type",
-  options: SOURCE_FILTERS.flatMap((f) => (f.source && rows.some((r) => r.source === f.source) ? [{ value: f.source, label: f.label }] : [])),
-});
+/** A saved material's row key ("students:<id>"), as its checkbox and the actions send it; null for a Canvas item nothing has saved. */
+const keyOf = (r: MaterialRow) => (r.savedId && r.seenBy !== "canvas" ? `${r.seenBy}:${r.savedId}` : null);
+
+/** The filter popover's sections (D-062): kinds the course has, who sees it, status (Trash only when ticked), use, and tags. */
+function filterSections(rows: readonly MaterialRow[], tags: readonly Tag[]): FilterSection[] {
+  return [
+    {
+      key: "type",
+      title: "Type",
+      options: SOURCE_FILTERS.flatMap((f) => (f.source && rows.some((r) => r.source === f.source) ? [{ value: f.source, label: f.label }] : [])),
+    },
+    {
+      key: "who",
+      title: "Who sees it",
+      options: [
+        { value: "students", label: "Students + AI" },
+        { value: "ai", label: "AI only" },
+      ],
+    },
+    {
+      key: "status",
+      title: "Status",
+      options: [
+        { value: "draft", label: "Draft (not checked yet)" },
+        { value: "checked", label: "Checked" },
+        { value: "trash", label: "Trash", hidden: true },
+      ],
+    },
+    {
+      key: "used",
+      title: "Used in",
+      options: [
+        { value: "used", label: "Used in an activity" },
+        { value: "unused", label: "Not used yet" },
+      ],
+    },
+    { key: "tag", title: "My tags", options: tags.map((t) => ({ value: t.id, label: t.mine ? t.name : `${t.name} · ${t.owner}'s` })) },
+  ];
+}
+
+/** What a row has in each filter section, from what's stored. A Canvas item nothing has saved is no one's yet: it has no "who". */
+function facetsOf(r: MaterialRow, tagIds: readonly string[]): Facets {
+  return {
+    type: [r.source],
+    who: r.seenBy === "canvas" ? [] : [r.seenBy],
+    status: [r.trashedAt ? "trash" : r.draft ? "draft" : "checked"],
+    used: [r.usedIn.length > 0 ? "used" : "unused"],
+    tag: tagIds,
+  };
+}
 
 /**
  * The course's Materials tab, a table like Canvas Files (D-062): the
@@ -41,7 +90,14 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
   const base = `/courses/${course.id}/materials`;
-  const [{ rows, canvas }, folders] = await Promise.all([loadMaterialRows(db(), actor, course.id), listFolders(db(), actor, course.id)]);
+  // What has been in Trash too long goes now; no scheduler needed.
+  await emptyMaterialTrash(db(), actor, course.id);
+  const [{ rows, canvas }, folders, tagging] = await Promise.all([
+    loadMaterialRows(db(), actor, course.id, { withTrash: true }),
+    listFolders(db(), actor, course.id),
+    materialTagging(db(), actor, course.id),
+  ]);
+  const tagsOf = (r: MaterialRow) => tagging.on.get(keyOf(r) ?? "") ?? [];
 
   const trail = folderTrail(folders, typeof q.folder === "string" ? q.folder : null);
   const inCanvasFolder = q.folder === FROM_CANVAS;
@@ -53,15 +109,26 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
 
   const { subfolders, listed, searched, searchedFolders } = folderView(rows, folders, here, within);
 
+  const facets = new Map(rows.map((r) => [r.key, facetsOf(r, tagsOf(r))]));
   const filter: ListFilter = {
-    sections: [typeSection(rows)],
-    rows: [...searched.map((r) => ({ text: r.name, facets: { type: [r.source] } })), ...searchedFolders.map((f) => ({ text: f.name, facets: {} }))],
+    sections: filterSections(rows, tagging.tags),
+    rows: [...searched.map((r) => ({ text: r.name, facets: facets.get(r.key)! })), ...searchedFolders.map((f) => ({ text: f.name, facets: {} }))],
     noun: "materials",
   };
   const destinations: Destination[] = [{ id: "", name: "Materials (no folder)", depth: 0 }, ...tree(folders)];
   const whereIs = (place: string | null) =>
     place === FROM_CANVAS ? "From Canvas" : (["Materials", ...folderTrail(folders, place).map((f) => f.name)].join(" › "));
-  const table = { courseId: course.id, base, folders, destinations, folderHref, here };
+  const bulk: BulkProps = {
+    courseId: course.id,
+    folder: here ?? "",
+    destinations,
+    tags: tagging.tags,
+    tagsOn: Object.fromEntries(tagging.on),
+    setupHref: `${setupPath(course.id)}#tags`,
+  };
+  const table = { ...bulk, base, folders, folderHref, here };
+  const trashed = typeof q.trashed === "string" ? q.trashed.split(",").filter(Boolean) : [];
+  const kept = typeof q.kept === "string" ? q.kept.split("|").filter(Boolean) : [];
 
   return (
     <ListSearch key={q.folder ? String(q.folder) : "top"} className="flex flex-col gap-4" filter={filter}>
@@ -97,11 +164,12 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
         ))}
       </nav>
 
-      {(q.added || q.deleted || q.folderdeleted) && (
+      {(q.added || q.folderdeleted) && (
         <p role="status" className="rounded-control bg-accent-soft px-4 py-3 text-accent-text">
-          {q.folderdeleted ? "Folder deleted." : q.deleted ? "Material deleted." : "Material added."}
+          {q.folderdeleted ? "Folder deleted." : "Material added."}
         </p>
       )}
+      {trashed.length + kept.length > 0 && <TrashNotice courseId={course.id} folder={here ?? ""} items={trashed} kept={kept} />}
       {canvas === "not-connected" ? (
         <p className="text-sm text-muted">
           <Link href={`/canvas/connect?next=${encodeURIComponent(base)}`} className="text-accent-text hover:underline">
@@ -112,7 +180,7 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
       ) : (
         canvas !== "connected" && <p className="text-sm text-muted">{CANVAS_PROBLEM[canvas]}</p>
       )}
-      <BulkBar courseId={course.id} destinations={destinations} />
+      <BulkBar {...bulk} />
 
       <WhenUnfiltered>
         {subfolders.length + listed.length === 0 && !(here === null && hasCanvasFolder) ? (
@@ -125,10 +193,10 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
               <FolderRow name="From Canvas" href={folderHref(FROM_CANVAS)} help="Your Canvas course's Pages and Files. Read only." />
             )}
             {subfolders.map((f) => (
-              <FolderRow key={f.id} {...table} folder={f} rows={rows} href={folderHref(f.id)} />
+              <FolderRow key={f.id} {...table} entry={f} rows={rows} href={folderHref(f.id)} />
             ))}
             {listed.map((r) => (
-              <MaterialTableRow key={r.key} {...table} row={r} />
+              <MaterialTableRow key={r.key} {...table} row={r} tagIds={tagsOf(r)} />
             ))}
           </MaterialsTable>
         )}
@@ -137,12 +205,12 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
         <MaterialsTable {...table}>
           {searchedFolders.map((f) => (
             <SearchItem key={f.id} text={f.name} facets={{}}>
-              <FolderRow {...table} folder={f} rows={rows} href={folderHref(f.id)} where={whereIs(f.parentId)} />
+              <FolderRow {...table} entry={f} rows={rows} href={folderHref(f.id)} where={whereIs(f.parentId)} />
             </SearchItem>
           ))}
           {searched.map((r) => (
-            <SearchItem key={r.key} text={r.name} facets={{ type: [r.source] }}>
-              <MaterialTableRow {...table} row={r} where={whereIs(placeOf(r))} whereHref={folderHref(placeOf(r))} />
+            <SearchItem key={r.key} text={r.name} facets={facets.get(r.key)}>
+              <MaterialTableRow {...table} row={r} tagIds={tagsOf(r)} where={whereIs(placeOf(r))} whereHref={folderHref(placeOf(r))} />
             </SearchItem>
           ))}
         </MaterialsTable>
@@ -150,8 +218,9 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
       </WhenFiltered>
 
       <p className="text-sm text-muted">
-        Open a material to read it the way students do, or to edit it. Folders are yours: they sort materials here and
-        never show in Canvas. This course&apos;s Canvas Pages and Files are listed automatically under From Canvas; one an
+        Open a material to read it the way students do, or to edit it. Status says who sees it: click it to hide a
+        material from students, or to show them an AI-only note. Draft means you haven&apos;t checked it since adding it.
+        Folders and tags are yours: they sort materials here and never show in Canvas. This course&apos;s Canvas Pages and Files are listed automatically under From Canvas; one an
         activity uses can be opened and edited here too. Students see a material only inside an activity that uses it.{" "}
         {AI_ONLY_EXPLAINED} Canvas Files are listed when DALAA can read them: PDF, Word, PowerPoint, .txt and .md.
       </p>
@@ -166,11 +235,12 @@ function tree(folders: readonly Folder[], parentId: string | null = null, depth 
     .flatMap((f) => [{ id: f.id, name: f.name, depth }, ...tree(folders, f.id, depth + 1)]);
 }
 
-type TableProps = {
-  courseId: string;
+/** Only what the client's bulk controls take: no functions cross to the browser. */
+const bulkOnly = ({ courseId, folder, destinations, tags, tagsOn, setupHref }: BulkProps): BulkProps => ({ courseId, folder, destinations, tags, tagsOn, setupHref });
+
+type TableProps = BulkProps & {
   base: string;
   folders: Folder[];
-  destinations: Destination[];
   folderHref: (id: string | null) => string;
   /** The folder the teacher is in: a folder's id, "canvas", or null for the top level. */
   here: string | null;
@@ -224,11 +294,11 @@ function Where({ where, href }: { where?: string; href?: string }) {
 }
 
 /**
- * A folder's row. The teacher's own folders have Rename… and Delete (only an
- * empty one goes); "From Canvas" (no `folder`) is Canvas's and has neither.
+ * A folder's row. The teacher's own folders (`entry`) have Rename… and Delete
+ * (only an empty one goes); "From Canvas" (no `entry`) is Canvas's and has neither.
  */
 function FolderRow({
-  folder,
+  entry: folder,
   rows = [],
   name,
   href,
@@ -237,10 +307,11 @@ function FolderRow({
   folders = [],
   courseId,
   here,
-}: Partial<TableProps> & { folder?: Folder; rows?: MaterialRow[]; name?: string; href: string; help?: string; where?: string }) {
+}: Partial<TableProps> & { entry?: Folder; rows?: MaterialRow[]; name?: string; href: string; help?: string; where?: string }) {
   const Icon = folder ? FolderIcon : FolderSimpleLock;
   const label = folder?.name ?? name ?? "";
-  const held = folder ? folders.some((f) => f.parentId === folder.id) || rows.some((r) => !r.canvas && r.folderId === folder.id) : false;
+  // What's in Trash doesn't keep a folder: it moves to the top level (deleteFolder).
+  const held = folder ? folders.some((f) => f.parentId === folder.id) || rows.some((r) => !r.canvas && !r.trashedAt && r.folderId === folder.id) : false;
   return (
     <tr className="border-b border-border align-top hover:bg-subtle">
       <td className="py-3 pr-1 pl-3" />
@@ -278,22 +349,27 @@ function FolderRow({
   );
 }
 
-/** A material's row: ticked to move, its name (opening it), what it is, where it's used, and its ⋮ menu. */
+/**
+ * A material's row: ticked for bulk actions, its name (opening it) and tags,
+ * what it is, where it's used, who sees it, and its ⋮ menu. One in Trash
+ * says when it goes, and offers only Restore.
+ */
 function MaterialTableRow({
   row: r,
-  courseId,
+  tagIds,
   base,
-  destinations,
-  here,
   where,
   whereHref,
-}: TableProps & { row: MaterialRow; where?: string; whereHref?: string }) {
-  // A Canvas Page or File stays in "From Canvas"; only DALAA's own materials move.
-  const item = r.savedId && !r.canvas && r.seenBy !== "canvas" ? `${r.seenBy}:${r.savedId}` : null;
+  ...props
+}: TableProps & { row: MaterialRow; tagIds: string[]; where?: string; whereHref?: string }) {
+  const { courseId, tags } = props;
+  const key = keyOf(r);
+  // A Canvas Page or File stays in "From Canvas"; only DALAA's own materials are ticked, moved, tagged or trashed.
+  const movable = key !== null && !r.canvas;
   return (
     <tr className="border-b border-border align-top hover:bg-subtle">
       <td className="py-3 pr-1 pl-3">
-        {item && <input type="checkbox" name="items" value={item} form={BULK_FORM} aria-label={`Select ${r.name}`} />}
+        {movable && !r.trashedAt && <input type="checkbox" data-material={key} aria-label={`Select ${r.name}`} />}
       </td>
       <td className={td}>
         {r.savedId ? (
@@ -307,6 +383,17 @@ function MaterialTableRow({
           <a href={r.url} target="_blank" rel="noopener noreferrer" className="block text-[13px] text-accent-text hover:underline">
             Open page
           </a>
+        )}
+        {tagIds.length > 0 && (
+          <span className="mt-1 flex flex-wrap gap-1.5">
+            {tags
+              .filter((t) => tagIds.includes(t.id))
+              .map((t) => (
+                <span key={t.id} className="rounded-full border border-border bg-subtle px-2 py-0.5 text-[12px] text-text">
+                  {t.name}
+                </span>
+              ))}
+          </span>
         )}
         <Where where={where} href={whereHref} />
       </td>
@@ -331,64 +418,52 @@ function MaterialTableRow({
       </td>
       <td className={`${td} text-muted`}>{r.modifiedBy ?? "Canvas"}</td>
       <td className={td}>
-        <SeenByPill seenBy={r.seenBy} />
-      </td>
-      <td className="px-1 py-1.5">
-        {r.savedId && r.seenBy !== "canvas" && (
-          <RowMenu label={`Actions for ${r.name}`}>
-            <Link href={`${base}/${r.savedId}`} className={rowMenuItem}>
-              Open
-            </Link>
-            {item && <MoveOne courseId={courseId} destinations={destinations} item={item} />}
-            <DeleteMaterial courseId={courseId} row={r} id={r.savedId} seenBy={r.seenBy} folder={here} />
-          </RowMenu>
+        {r.trashedAt ? (
+          <span className="text-[13px] font-bold text-danger">
+            In Trash. Deleted on <LocalTime value={r.trashedAt.getTime() + TRASH_DAYS * 86_400_000} style="date" />.
+          </span>
+        ) : key ? (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <SeenBySwitch courseId={courseId} item={key} name={r.name} activities={r.usedIn.map((a) => a.title)} />
+            {r.draft && (
+              <span
+                title="Added, not checked yet"
+                className="rounded-full border border-dashed border-muted px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-muted"
+              >
+                Draft
+              </span>
+            )}
+          </span>
+        ) : (
+          <SeenByPill seenBy="canvas" />
         )}
       </td>
+      <td className="px-1 py-1.5">
+        {key &&
+          (r.trashedAt ? (
+            <RowMenu key="trash" label={`Actions for ${r.name}`}>
+              <RestoreButton courseId={courseId} folder={props.folder} items={[key]} label="Restore" className={rowMenuItem} />
+            </RowMenu>
+          ) : (
+            <RowMenu key="listed" label={`Actions for ${r.name}`}>
+              <Link href={`${base}/${r.savedId}`} className={rowMenuItem}>
+                Open
+              </Link>
+              {r.draft && (
+                <form action={markCheckedAction}>
+                  <input type="hidden" name="courseId" value={courseId} />
+                  <input type="hidden" name="id" value={r.savedId!} />
+                  <input type="hidden" name="from" value="list" />
+                  <input type="hidden" name="folder" value={props.folder} />
+                  <button className={rowMenuItem}>Looks good</button>
+                </form>
+              )}
+              {movable ? (
+                <RowActions {...bulkOnly(props)} item={key} name={r.name} live={r.usedIn.filter((a) => a.published).map((a) => a.title)} />
+              ) : null}
+            </RowMenu>
+          ))}
+      </td>
     </tr>
-  );
-}
-
-/**
- * Delete on a saved material's ⋮ menu. One that an activity students can open
- * uses can't go (D-041); drafts that use it just lose it. A Canvas Page or
- * File keeps being listed from Canvas: only DALAA's copy goes.
- */
-function DeleteMaterial({
-  courseId,
-  row,
-  id,
-  seenBy,
-  folder,
-}: {
-  courseId: string;
-  row: MaterialRow;
-  id: string;
-  seenBy: "students" | "ai";
-  folder: string | null;
-}) {
-  const live = row.usedIn.filter((a) => a.published);
-  const drafts = row.usedIn.filter((a) => !a.published);
-  const titles = (list: typeof row.usedIn) => list.map((a) => `"${a.title}"`).join(", ");
-  return (
-    <ConfirmDelete
-      action={deleteMaterialAction}
-      fields={{ courseId, materialId: id, seenBy, folder: folder ?? "" }}
-      name={row.name}
-      label="Delete"
-      labelClassName={rowMenuItem}
-      blocked={
-        live.length > 0
-          ? `It's in ${titles(live)}, which students can already open. Take it out of ${live.length === 1 ? "that activity" : "those activities"} first (Edit, then Materials), then delete it.`
-          : undefined
-      }
-    >
-      <p>It&apos;s removed from this course for good.</p>
-      {row.canvas && <p className="text-muted">It stays in your Canvas course; only DALAA&apos;s copy goes.</p>}
-      {drafts.length > 0 && (
-        <p className="text-muted">
-          {drafts.length === 1 ? "The draft" : "The drafts"} {titles(drafts)} will no longer use it.
-        </p>
-      )}
-    </ConfirmDelete>
   );
 }

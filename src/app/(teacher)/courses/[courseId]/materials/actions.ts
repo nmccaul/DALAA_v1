@@ -3,13 +3,15 @@
 import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
 import type { DeleteState } from "@/components/confirm-delete";
-import { deleteMaterial } from "@/content/delete";
 import { createFolder, deleteFolder, materialRef, moveMaterials, renameFolder, type MaterialRef } from "@/content/folders";
 import { updateMaterial } from "@/content/material";
 import { saveGuide } from "@/content/guide";
+import { markChecked, setSeenBy } from "@/content/material-status";
+import { changeMaterialTags, materialKey } from "@/content/material-tags";
+import { restoreMaterials, trashMaterials } from "@/content/material-trash";
 import { saveContent } from "@/content/store";
 import { readContent } from "@/content/read";
-import { reviewPath } from "@/content/return-path";
+import { afterAddPath, reviewPath } from "@/content/return-path";
 import { fetchWebPage } from "@/content/web";
 import { db } from "@/db/client";
 
@@ -33,7 +35,7 @@ export async function addMaterialAction(_prev: AddMaterialState, form: FormData)
       : { kind: "paste" as const, name: String(form.get("name") ?? ""), text: String(form.get("text") ?? "") };
 
   const aiOnly = form.get("seenBy") === "ai";
-  const saved = await (aiOnly ? saveGuide : saveContent)(db(), actor, courseId, creationKey, input);
+  const saved = await (aiOnly ? saveGuide : saveContent)(db(), actor, courseId, creationKey, input, { draft: true });
   if (!saved.ok) return { error: saved.reason };
   const namedByFile = input.kind === "file" && !input.title.trim();
   redirect(reviewPath(courseId, saved.content.id, form.get("next"), false, namedByFile));
@@ -58,19 +60,77 @@ export async function addWebPageAction(_prev: WebPageState, form: FormData): Pro
     return { preview: { url: fetched.input.url, title: read.name, excerpt: read.body.slice(0, 600) } };
   }
   const aiOnly = form.get("seenBy") === "ai";
-  const saved = await (aiOnly ? saveGuide : saveContent)(db(), actor, courseId, String(form.get("creationKey") ?? ""), fetched.input);
+  const saved = await (aiOnly ? saveGuide : saveContent)(db(), actor, courseId, String(form.get("creationKey") ?? ""), fetched.input, {
+    draft: true,
+  });
   if (!saved.ok) return { error: saved.reason };
   redirect(reviewPath(courseId, saved.content.id, form.get("next")));
 }
 
-/** The trash button on a Materials row, after the teacher confirms (D-041). */
-export async function deleteMaterialAction(_prev: DeleteState, form: FormData): Promise<DeleteState> {
-  const actor = await requireActor();
+/** The ticked rows (or one row's), as `materialRef` reads them; anything else is dropped. */
+const itemsOf = (form: FormData) => form.getAll("items").map((v) => materialRef(String(v))).filter((r): r is MaterialRef => r !== null);
+
+/**
+ * Move to trash, for the ticked rows or one row's ⋮ menu (D-062), then back
+ * to the list saying where they went (`trashed`), and how many stayed because
+ * a published activity uses them (`kept`, D-041).
+ */
+export async function trashMaterialsAction(form: FormData): Promise<void> {
   const courseId = String(form.get("courseId") ?? "");
-  const seenBy = form.get("seenBy") === "ai" ? "ai" : "students";
-  const deleted = await deleteMaterial(db(), actor, courseId, seenBy, String(form.get("materialId") ?? ""));
-  if (!deleted.ok) return { error: deleted.reason };
-  redirect(`${listPath(courseId, form.get("folder"))}deleted=1`);
+  const result = await trashMaterials(db(), await requireActor(), courseId, itemsOf(form));
+  if (!result.ok) return;
+  const query = new URLSearchParams({ trashed: result.trashed.map(materialKey).join(",") });
+  if (result.refused.length > 0) query.set("kept", result.refused.map((r) => r.name).join("|"));
+  redirect(`${listPath(courseId, form.get("folder"))}${query}`);
+}
+
+/** Restore on a row in Trash, or Undo after trashing. */
+export async function restoreMaterialsAction(form: FormData): Promise<void> {
+  const courseId = String(form.get("courseId") ?? "");
+  await restoreMaterials(db(), await requireActor(), courseId, itemsOf(form));
+  redirect(listPath(courseId, form.get("folder")).replace(/[?&]$/, ""));
+}
+
+export type SeenByState = { error?: string; confirm?: string; at?: number };
+
+/**
+ * The Status switch (D-062): who sees a material. Hiding it from students is
+ * one click; a PDF reading's pages would go, so that comes back asking
+ * (`confirm`) and is sent again with `confirmed`.
+ */
+export async function seenByAction(_prev: SeenByState, form: FormData): Promise<SeenByState> {
+  const [item] = itemsOf(form);
+  if (!item) return { error: "That material is gone. Reload the page." };
+  const to = form.get("to") === "ai" ? "ai" : "students";
+  const set = await setSeenBy(db(), await requireActor(), String(form.get("courseId") ?? ""), item, to, form.get("confirmed") === "1");
+  if (set.ok) return { at: Date.now() };
+  return set.confirm ? { confirm: set.reason } : { error: set.reason };
+}
+
+/**
+ * "Looks good": the material is checked, no longer a draft. From its page
+ * just after adding it, on to where the teacher was (afterAddPath); from a
+ * row's ⋮ menu, back to the list.
+ */
+export async function markCheckedAction(form: FormData): Promise<void> {
+  const courseId = String(form.get("courseId") ?? "");
+  const id = String(form.get("id") ?? "");
+  const checked = await markChecked(db(), await requireActor(), courseId, id);
+  if (!checked.ok) return;
+  if (form.get("from") === "list") redirect(listPath(courseId, form.get("folder")).replace(/[?&]$/, ""));
+  redirect(afterAddPath(form.get("next"), courseId, { id, aiOnly: form.get("seenBy") === "ai" }));
+}
+
+export type TagMaterialsState = { error?: string; saved?: number };
+
+/** Tags… for the ticked rows or one row: ticked tags go on all of them, unticked ones come off, the rest stay. */
+export async function tagMaterialsAction(_prev: TagMaterialsState, form: FormData): Promise<TagMaterialsState> {
+  const result = await changeMaterialTags(db(), await requireActor(), String(form.get("courseId") ?? ""), itemsOf(form), {
+    add: form.getAll("add").map(String),
+    remove: form.getAll("remove").map(String),
+    newNames: form.getAll("newTag").map(String),
+  });
+  return result.ok ? { saved: Date.now() } : { error: result.reason };
 }
 
 /** The Materials tab in a folder (or at the top level), ready for one more parameter. */
@@ -110,7 +170,7 @@ export type MoveMaterialsState = { error?: string; moved?: number; at?: number }
 
 /** Move… for the ticked rows, or one row's ⋮ menu (D-062): into a folder, or the top level (an empty `folderId`). */
 export async function moveMaterialsAction(_prev: MoveMaterialsState, form: FormData): Promise<MoveMaterialsState> {
-  const items = form.getAll("items").map((v) => materialRef(String(v))).filter((r): r is MaterialRef => r !== null);
+  const items = itemsOf(form);
   const moved = await moveMaterials(db(), await requireActor(), String(form.get("courseId") ?? ""), items, String(form.get("folderId") ?? "") || null);
   return moved.ok ? { moved: moved.moved, at: Date.now() } : { error: moved.reason };
 }

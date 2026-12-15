@@ -11,6 +11,7 @@ import { getTaughtCourse, notTeachingReason } from "@/courses/queries";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import type { MaterialRow } from "./materials";
+import { MATERIAL_TABLE, type SeenBy } from "./tables";
 
 export type Folder = { id: string; parentId: string | null; name: string };
 
@@ -21,10 +22,8 @@ export const FOLDER_NAME_MAX = 80;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const TABLE = { students: "course_content", ai: "course_guides" } as const;
-
-/** A material as the Materials tab names it for a move: which table, and its id. */
-export type MaterialRef = { seenBy: keyof typeof TABLE; id: string };
+/** A saved material as the Materials tab names it (a ticked row): which table, and its id. */
+export type MaterialRef = { seenBy: SeenBy; id: string };
 
 /** "students:<id>" or "ai:<id>", as a ticked row sends it; null for anything else. */
 export function materialRef(raw: string): MaterialRef | null {
@@ -80,9 +79,10 @@ export const placeOf = (r: MaterialRow) => (r.canvas ? FROM_CANVAS : r.folderId)
  */
 export function folderView(rows: readonly MaterialRow[], folders: readonly Folder[], here: string | null, within: boolean) {
   const subfolders = here === FROM_CANVAS ? [] : folders.filter((f) => f.parentId === here);
-  const listed = rows.filter((r) => placeOf(r) === here);
+  // What's in Trash shows only when the filter asks for it, so never in a folder's own list.
+  const listed = rows.filter((r) => placeOf(r) === here && !r.trashedAt);
   if (!within || here === null) return { subfolders, listed, searched: [...rows], searchedFolders: [...folders] };
-  if (here === FROM_CANVAS) return { subfolders, listed, searched: listed, searchedFolders: [] };
+  if (here === FROM_CANVAS) return { subfolders, listed, searched: rows.filter((r) => r.canvas), searchedFolders: [] };
   const scope = foldersWithin(folders, here);
   return {
     subfolders,
@@ -142,7 +142,7 @@ export async function renameFolder(db: Db, actor: Actor, courseId: string, folde
   return { ok: true };
 }
 
-/** Deletes an empty folder. One with anything in it says so: what's in a folder never goes with it. */
+/** Deletes an empty folder (what's in Trash doesn't count). One with anything in it says so: what's in a folder never goes with it. */
 export async function deleteFolder(db: Db, actor: Actor, courseId: string, folderId: string): Promise<FolderResult> {
   if (!(await getTaughtCourse(db, actor, courseId))) return { ok: false, reason: notTeachingReason(actor) };
   // Already gone (a second click): the teacher got what they asked for.
@@ -152,11 +152,15 @@ export async function deleteFolder(db: Db, actor: Actor, courseId: string, folde
     if (!folder) return { ok: true };
     const [{ held }] = await tx.query<{ held: number }>(
       `select (select count(*) from material_folders where parent_id = $1)
-            + (select count(*) from course_content where folder_id = $1)
-            + (select count(*) from course_guides where folder_id = $1) as held`,
+            + (select count(*) from course_content where folder_id = $1 and trashed_at is null)
+            + (select count(*) from course_guides where folder_id = $1 and trashed_at is null) as held`,
       [folderId],
     );
     if (Number(held) > 0) return { ok: false, reason: "Move what's in it somewhere else first, then delete the folder." };
+    // What's in it and in Trash goes to the top level, so a restore still finds a place.
+    for (const { table } of Object.values(MATERIAL_TABLE)) {
+      await tx.query(`update ${table} set folder_id = null where folder_id = $1`, [folderId]);
+    }
     await tx.query("delete from material_folders where id = $1", [folderId]);
     return { ok: true };
   });
@@ -182,7 +186,7 @@ export async function moveMaterials(
     const ids = items.filter((i) => i.seenBy === seenBy).map((i) => i.id);
     if (ids.length === 0) continue;
     const rows = await db.query(
-      `update ${TABLE[seenBy]} set folder_id = $3 where course_id = $1 and id = any($2::uuid[]) returning id`,
+      `update ${MATERIAL_TABLE[seenBy].table} set folder_id = $3 where course_id = $1 and id = any($2::uuid[]) returning id`,
       [courseId, ids, folderId],
     );
     moved += rows.length;

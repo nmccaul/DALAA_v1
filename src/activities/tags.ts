@@ -30,15 +30,8 @@ export async function courseTagging(
   courseId: string,
 ): Promise<{ tags: Tag[]; on: Map<string, string[]> }> {
   if (!UUID.test(courseId) || !(await taughtCourse(db, actor, courseId))) return { tags: [], on: new Map() };
+  const tags = await visibleTags(db, actor, courseId);
   const visible = tagsVisibleIn(actor, courseId, "t");
-  const n = visible.values.length;
-  const tags = await db.query<Tag>(
-    `select t.id, t.name, t.owner_id = $${n + 1} as mine, u.display_name as owner
-       from tags t join users u on u.id = t.owner_id
-      where ${visible.text}
-      order by lower(t.name), u.display_name, t.id`,
-    [...visible.values, actor.userId],
-  );
   const where = and({ text: "a.course_id = $1", values: [courseId] }, visible);
   const rows = await db.query<{ activity_id: string; tag_id: string }>(
     `select at.activity_id, at.tag_id
@@ -53,7 +46,39 @@ export async function courseTagging(
   return { tags, on };
 }
 
+/** The tags the actor sees in a course they teach, A to Z (for tagging materials too, D-062). Check the course first. */
+export async function visibleTags(db: Db, actor: Actor, courseId: string): Promise<Tag[]> {
+  const visible = tagsVisibleIn(actor, courseId, "t");
+  const n = visible.values.length;
+  return db.query<Tag>(
+    `select t.id, t.name, t.owner_id = $${n + 1} as mine, u.display_name as owner
+       from tags t join users u on u.id = t.owner_id
+      where ${visible.text}
+      order by lower(t.name), u.display_name, t.id`,
+    [...visible.values, actor.userId],
+  );
+}
+
 export type TagResult = { ok: true } | { ok: false; reason: string };
+
+/** Typed tag names, checked: trimmed, kept to MAX_TAG, at most 20 at a time. The names, or why not. */
+export function newTagNames(newNames: readonly string[]): string[] | { reason: string } {
+  const names = newNames.filter((raw) => raw.trim() !== "").map(tagName);
+  if (names.some((name) => name === null)) return { reason: `Keep each tag to ${MAX_TAG} characters.` };
+  if (names.length > 20) return { reason: "Add up to 20 new tags at a time." };
+  return names as string[];
+}
+
+/** Makes these the actor's tags, finding ones they already have whatever the case, and returns their ids. */
+export async function makeTags(tx: Db, actor: Actor, names: readonly string[]): Promise<string[]> {
+  const made: string[] = [];
+  for (const name of names) {
+    await tx.query("insert into tags (owner_id, name) values ($1, $2) on conflict (owner_id, (lower(name))) do nothing", [actor.userId, name]);
+    const [{ id }] = await tx.query<{ id: string }>("select id from tags where owner_id = $1 and lower(name) = lower($2)", [actor.userId, name]);
+    made.push(id);
+  }
+  return made;
+}
 
 /**
  * Sets which of the tags the actor sees are on an activity: `tagIds` stay or
@@ -70,26 +95,13 @@ export async function setActivityTags(
 ): Promise<TagResult> {
   const activity = await getTaughtActivity(db, actor, activityId);
   if (!activity) return { ok: false, reason: "That activity isn't one of yours." };
-  const typed = newNames.filter((raw) => raw.trim() !== "");
-  const names = typed.map(tagName);
-  if (names.some((name) => name === null)) return { ok: false, reason: `Keep each tag to ${MAX_TAG} characters.` };
-  if (names.length > 20) return { ok: false, reason: "Add up to 20 new tags at a time." };
+  const names = newTagNames(newNames);
+  if (!Array.isArray(names)) return { ok: false, ...names };
 
-  const visible = new Set((await courseTagging(db, actor, activity.courseId)).tags.map((t) => t.id));
+  const visible = new Set((await visibleTags(db, actor, activity.courseId)).map((t) => t.id));
   const kept = tagIds.filter((id) => visible.has(id));
   return db.transaction(async (tx) => {
-    const made: string[] = [];
-    for (const name of names as string[]) {
-      await tx.query("insert into tags (owner_id, name) values ($1, $2) on conflict (owner_id, (lower(name))) do nothing", [
-        actor.userId,
-        name,
-      ]);
-      const [{ id }] = await tx.query<{ id: string }>("select id from tags where owner_id = $1 and lower(name) = lower($2)", [
-        actor.userId,
-        name,
-      ]);
-      made.push(id);
-    }
+    const made = await makeTags(tx, actor, names);
     const want = [...new Set([...kept, ...made])];
     await tx.query(
       "delete from activity_tags where activity_id = $1 and tag_id = any($2::uuid[]) and not (tag_id = any($3::uuid[]))",
