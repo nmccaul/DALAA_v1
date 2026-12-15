@@ -9,12 +9,14 @@ import { assignAction, type AssignState } from "./actions";
 /**
  * The Assign form, or with `dueOnly` the due-date edit of something already
  * assigned. `groups` null: Canvas puts it in the course's first group.
+ * `groupId`: the group it was put in (Move to…), chosen to start with.
  */
 export function AssignForm({
   courseId,
   activityId,
   dueAt,
   groups,
+  groupId,
   dueOnly,
   connectHref,
 }: {
@@ -22,6 +24,7 @@ export function AssignForm({
   activityId: string;
   dueAt: string | null;
   groups: { id: number; name: string }[] | null;
+  groupId: number | null;
   dueOnly: boolean;
   connectHref: string;
 }) {
@@ -44,7 +47,7 @@ export function AssignForm({
               <label htmlFor="groupId" className="font-medium">
                 Assignment group in Canvas
               </label>
-              <select id="groupId" name="groupId" defaultValue={groups[0].id} className={`${inputStyles} max-w-xs`}>
+              <select id="groupId" name="groupId" defaultValue={groups.some((g) => g.id === groupId) ? groupId! : groups[0].id} className={`${inputStyles} max-w-xs`}>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -57,8 +60,10 @@ export function AssignForm({
           <label className="flex items-start gap-2">
             <input type="checkbox" name="publish" defaultChecked className="mt-1.5" />
             <span>
-              Students can see it in Canvas now
-              <span className="block text-sm text-muted">Leave this off to publish it later from Canvas.</span>
+              Students can see it now
+              <span className="block text-sm text-muted">
+                Leave this off to publish it later with the check on its row in Activities.
+              </span>
             </span>
           </label>
         </>

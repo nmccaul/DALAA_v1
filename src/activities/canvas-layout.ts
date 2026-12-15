@@ -2,7 +2,7 @@
  * The Activities tab grouped like Canvas Assignments (D-061): the course's
  * assignment groups in Canvas's order, each activity in the group its Canvas
  * assignment is in, with the module it's in, then "Not in Canvas yet". Read
- * only: nothing here changes Canvas. Reads through the teacher's own Canvas
+ * only: nothing here changes Canvas (moving is move.ts). Reads through the teacher's own Canvas
  * client (src/canvas/connection.ts).
  */
 
@@ -82,7 +82,14 @@ export async function courseCanvasLayout(
 }
 
 /** What placing an activity reads. */
-export type Placeable = { id: string; assigned: boolean; canvasAssignmentId: string | null; ltiResourceLinkId: string | null };
+export type Placeable = {
+  id: string;
+  assigned: boolean;
+  canvasAssignmentId: string | null;
+  ltiResourceLinkId: string | null;
+  /** The group it was put in before being assigned; it shows there, flagged as not assigned yet. */
+  canvasGroupId: string | null;
+};
 
 /** A group of the list: a Canvas assignment group, "In Canvas" for what couldn't be placed, or "Not in Canvas yet". */
 export type ListGroup<T> = {
@@ -122,13 +129,16 @@ function launchesActivity(url: string | undefined, activityId: string): boolean 
 
 /**
  * The list's groups. With a layout: every Canvas group in Canvas's order
- * (empty ones too, as Canvas shows them), its activities in Canvas's order;
- * then "In Canvas" for activities in Canvas whose assignment wasn't found;
- * then "Not in Canvas yet". Without one: "In Canvas", then "Not in Canvas
- * yet". Every activity lands in exactly one group.
+ * (empty ones too, as Canvas shows them), its activities in Canvas's order,
+ * then those put there but not assigned yet; then "In Canvas" for activities
+ * in Canvas whose assignment wasn't found; then "Not in Canvas yet", with
+ * whatever was put in a group Canvas no longer has. Without one: "In Canvas",
+ * then "Not in Canvas yet". Every activity lands in exactly one group.
  */
 export function groupActivities<T extends Placeable>(activities: readonly T[], layout: CanvasLayout | null): ListGroup<T>[] {
-  const notInCanvas = activities.filter((a) => !a.assigned).map((activity) => ({ activity, module: null }));
+  const groupIds = new Set(layout?.groups.map((g) => String(g.id)));
+  const waitingIn = (a: T) => (!a.assigned && a.canvasGroupId !== null && groupIds.has(a.canvasGroupId) ? a.canvasGroupId : null);
+  const notInCanvas = activities.filter((a) => !a.assigned && waitingIn(a) === null).map((activity) => ({ activity, module: null }));
   const inCanvas = activities.filter((a) => a.assigned);
   const all = layout?.groups.flatMap((g) => g.assignments) ?? [];
   const assignmentOf = new Map(inCanvas.map((a) => [a.id, assignmentFor(a, all)?.id ?? null]));
@@ -136,11 +146,14 @@ export function groupActivities<T extends Placeable>(activities: readonly T[], l
     key: `group-${g.id}`,
     title: g.name,
     weight: g.weight,
-    rows: g.assignments.flatMap((assignment) =>
-      inCanvas
-        .filter((a) => assignmentOf.get(a.id) === assignment.id)
-        .map((activity) => ({ activity, module: layout!.moduleOf.get(assignment.id) ?? null })),
-    ),
+    rows: [
+      ...g.assignments.flatMap((assignment) =>
+        inCanvas
+          .filter((a) => assignmentOf.get(a.id) === assignment.id)
+          .map((activity) => ({ activity, module: layout!.moduleOf.get(assignment.id) ?? null })),
+      ),
+      ...activities.filter((a) => waitingIn(a) === String(g.id)).map((activity) => ({ activity, module: null })),
+    ],
   }));
   const unplaced = inCanvas.filter((a) => assignmentOf.get(a.id) === null).map((activity) => ({ activity, module: null }));
   if (!layout || unplaced.length > 0) groups.push({ key: "in-canvas", title: "In Canvas", weight: null, rows: unplaced });

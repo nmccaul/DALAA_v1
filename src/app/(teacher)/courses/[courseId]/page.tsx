@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { assignToCanvasOn } from "@/activities/assign";
 import { courseCanvasLayout, groupActivities, LAYOUT_PROBLEM, type ListGroup } from "@/activities/canvas-layout";
 import { REMINDER_COOKIE, showsReminder } from "@/activities/draft-reminder";
+import { STAYS_IN_CANVAS } from "@/activities/move";
 import { listCourseActivities, listOtherCourseActivities, type ActivityRow, type OtherCourseActivity } from "@/activities/queries";
 import { loginIdLabel } from "@/auth/login-id";
 import { ActivityMenu } from "@/components/activity-menu";
@@ -21,6 +22,7 @@ import { describeActivity, screensFor, whatsMissing } from "@/tools/screens";
 import { copyActivityAction } from "./actions";
 import { DeleteActivity } from "./delete-activity";
 import { EditActivity } from "./edit-activity";
+import { AssignNow, MoveActivity } from "./move-activity";
 import { DraftReminder } from "./draft-reminder";
 import { PublishToggle } from "./publish-toggle";
 import { activitiesView } from "./view";
@@ -99,6 +101,13 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
 
   const canvas = await courseCanvasLayout(db(), actor, course.id);
   const groups = groupActivities(activities, "layout" in canvas ? canvas.layout : null);
+  // Move to… needs Canvas's groups; without them there's nowhere to move.
+  const canvasGroups = "layout" in canvas ? canvas.layout.groups.map((g) => ({ id: String(g.id), name: g.name })) : [];
+  // Just moved into a Canvas group without being assigned (Move to…): ask once.
+  const assigning = groups
+    .filter((g) => canvasGroupOf(g.key) !== null)
+    .flatMap((g) => g.rows.map((r) => ({ activity: r.activity, group: g.title })))
+    .find((r) => r.activity.id === q.assignnow && !r.activity.assigned);
   // Unfinished drafts, so a teacher who stepped away finds them again (feedback 391261a8, b0f7f57b).
   const drafts = activities.filter((a) => !a.assigned && a.status === "draft").map((a) => a.id);
   const remind = showsReminder(activities.some((a) => a.assigned), drafts, (await cookies()).get(REMINDER_COOKIE)?.value);
@@ -136,14 +145,36 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
           <p className="text-sm text-muted">{LAYOUT_PROBLEM[canvas.problem]}</p>
         ))}
 
+      {assigning && assignOn && (
+        <AssignNow
+          title={assigning.activity.title}
+          group={assigning.group}
+          assignHref={`${base}/activities/${assigning.activity.id}/assign`}
+          listHref={activityListPath(course.id, assigning.activity)}
+        />
+      )}
       {groups.map((g) => (
         <ActivityGroup key={g.key} group={g} empty={emptyText(g.key, assignOn)}>
-          {(a, module) => <CourseRow activity={a} module={module} courseId={course.id} assignOn={assignOn} />}
+          {(a, module) => (
+            <CourseRow
+              activity={a}
+              module={module}
+              courseId={course.id}
+              assignOn={assignOn}
+              canvasGroups={canvasGroups}
+              groupId={canvasGroupOf(g.key)}
+            />
+          )}
         </ActivityGroup>
       ))}
       <NoMatches texts={activities.map((a) => a.title)} noun="activities" />
     </ListSearch>
   );
+}
+
+/** The Canvas group id behind a list group's key ("group-<id>"), or null for "In Canvas" and "Not in Canvas yet". */
+function canvasGroupOf(key: string): string | null {
+  return key.startsWith("group-") ? key.slice("group-".length) : null;
 }
 
 /** What an empty group says. A Canvas group with no activities says nothing; Canvas lists its other assignments. */
@@ -198,21 +229,30 @@ function ActivityGroup({
 /**
  * A Canvas-style row (D-061): the kind's icon, the title, its Canvas module,
  * what it is with its due date and points, then the publish switch and a ⋮ menu.
+ * One put in a Canvas group but not assigned says so in red, with Assign.
  */
 function CourseRow({
   activity: a,
   module,
   courseId,
   assignOn,
+  canvasGroups,
+  groupId,
 }: {
   activity: ActivityRow;
   module: string | null;
   courseId: string;
   assignOn: boolean;
+  canvasGroups: { id: string; name: string }[];
+  /** The Canvas group it shows in; null in "In Canvas" and "Not in Canvas yet". */
+  groupId: string | null;
 }) {
   const { label, icon: Icon } = describeActivity(a);
   const base = `/courses/${courseId}`;
   const published = a.status === "published";
+  const assignHref = assignOn ? `${base}/activities/${a.id}/assign` : null;
+  const linkedByHand = !a.canvasAssignmentId && a.ltiResourceLinkId !== null;
+  const waiting = !a.assigned && groupId !== null;
   return (
     <li id={activityAnchor(a.id)} className="flex scroll-mt-4 items-center gap-x-4 py-3 pr-2 pl-4 hover:bg-subtle">
       {Icon && (
@@ -232,6 +272,16 @@ function CourseRow({
           {points(a.points)}
           {published && ` · ${a.submitted} submitted · ${a.graded} graded`}
         </span>
+        {waiting && (
+          <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px] font-bold text-danger">
+            Not assigned yet. Students can&apos;t see it.
+            {assignHref && (
+              <Link href={assignHref} className="text-accent-text underline underline-offset-2">
+                Assign
+              </Link>
+            )}
+          </span>
+        )}
       </div>
       <PublishToggle
         activityId={a.id}
@@ -249,16 +299,27 @@ function CourseRow({
           dueAt={a.dueAt?.toISOString() ?? null}
           points={a.points}
           parts={screensFor(a.tool)?.quickEdit?.parts(a.settings) ?? null}
-          linkedByHand={!a.canvasAssignmentId && a.ltiResourceLinkId !== null}
+          linkedByHand={linkedByHand}
           moreHref={editActivityPath(courseId, a)}
         />
+        {canvasGroups.length > 0 && !linkedByHand && (a.canvasAssignmentId || !a.assigned) && (
+          <MoveActivity
+            activityId={a.id}
+            courseId={courseId}
+            title={a.title}
+            groups={canvasGroups}
+            current={groupId}
+            inCanvas={a.assigned}
+            staysInCanvas={STAYS_IN_CANVAS}
+          />
+        )}
         {published && (
           <Link href={`${base}/results?assignment=${a.id}`} className={rowMenuItem}>
             Open results
           </Link>
         )}
-        {assignOn && (!a.assigned || a.canvasAssignmentId) && (
-          <Link href={`${base}/activities/${a.id}/assign`} className={rowMenuItem}>
+        {assignHref && (!a.assigned || a.canvasAssignmentId) && (
+          <Link href={assignHref} className={rowMenuItem}>
             {a.assigned ? "Change due date" : "Assign"}
           </Link>
         )}

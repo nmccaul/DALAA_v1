@@ -2,14 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { assignToCanvasOn } from "@/activities/assign";
 import { copyActivity } from "@/activities/copy";
 import { editActivity } from "@/activities/edit";
+import { moveActivity } from "@/activities/move";
 import { setPublished } from "@/activities/publish";
 import { deleteActivity } from "@/activities/delete";
 import { requireActor } from "@/auth/current";
 import { clientFor } from "@/canvas/connection";
 import type { DeleteState } from "@/components/confirm-delete";
 import { db } from "@/db/client";
+import { activityAnchor } from "@/tools/catalog";
 
 /**
  * "Copy" and "Copy to this course" on the Activities tab: copies the activity
@@ -82,4 +85,25 @@ export async function editActivityAction(_prev: EditState, form: FormData): Prom
   if (!result.ok) return { error: result.reason };
   revalidatePath(`/courses/${String(form.get("courseId") ?? "")}`);
   return { saved: Date.now() };
+}
+
+export type MoveState = { error?: string; moved?: number };
+
+/**
+ * ⋮ › Move to… (D-061). `groupId` blank is "Not in Canvas yet". Moving one
+ * not in Canvas into a Canvas group doesn't assign it, so the list then asks
+ * "Assign it now?" (`?assignnow=`). The row has moved to another group by
+ * then, so the question is the page's, not the row's popup's.
+ */
+export async function moveActivityAction(_prev: MoveState, form: FormData): Promise<MoveState> {
+  const actor = await requireActor();
+  const canvas = await clientFor(db(), actor).catch(() => null);
+  const group = String(form.get("groupId") ?? "");
+  const activityId = String(form.get("activityId") ?? "");
+  const result = await moveActivity(db(), actor, canvas, activityId, group || null);
+  if (!result.ok) return { error: result.reason };
+  const courseId = String(form.get("courseId") ?? "");
+  if (result.assignNow && assignToCanvasOn()) redirect(`/courses/${courseId}?assignnow=${activityId}#${activityAnchor(activityId)}`);
+  revalidatePath(`/courses/${courseId}`);
+  return { moved: Date.now() };
 }

@@ -3,7 +3,8 @@
  * ASSIGN_TO_CANVAS). It is an external-tool assignment that opens the activity
  * through the LTI launch, so grades flow back over AGS as for a link added
  * from Canvas. Assigning again updates the same Canvas assignment (a new due
- * date, published or not); it never makes a second one.
+ * date, published or not); it never makes a second one. Published is one
+ * switch (D-061): DALAA's follows Canvas's, once Canvas has confirmed.
  *
  * The points are the activity's own (they follow its rubric). Canvas is told
  * the same number; nothing is rescaled.
@@ -15,15 +16,15 @@ import { canvasIdOf, taughtCourse } from "@/courses/class-list";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { ltiUrls } from "@/lti/config";
-import { getTaughtActivity, publishActivity } from "./store";
+import { getTaughtActivity } from "./store";
 
 export type AssignRequest = {
   dueAt: Date | null;
   /** When students can no longer open it; null for never. Left out: never on create, unchanged on update. */
   lockAt?: Date | null;
-  /** A Canvas assignment group; left out, Canvas uses the course's first (or, on update, leaves it). */
+  /** A Canvas assignment group; left out, the one it was put in (move.ts), else Canvas's first (or, on update, unchanged). */
   groupId?: number;
-  /** Whether students see the assignment in Canvas yet. Left out: not yet on create, unchanged on update. */
+  /** Whether students see it yet, in Canvas and DALAA. Left out: not yet on create, unchanged on update. */
   publish?: boolean;
 };
 
@@ -53,8 +54,8 @@ export function activityLaunchUrl(appUrl: string, activityId: string): string {
 }
 
 /**
- * Publishes the activity in DALAA, then makes (or updates) its Canvas
- * assignment and remembers it. `canvas` is the teacher's own connection, or
+ * Makes (or updates) the activity's Canvas assignment and remembers it, with
+ * whether students can see it. `canvas` is the teacher's own connection, or
  * null if they haven't connected.
  *
  * The activity row is locked while Canvas is asked, so a double click makes
@@ -80,13 +81,12 @@ export async function assignActivity(
     return refuse("refused", "The close date can't be before the due date.");
   }
 
-  const published = await publishActivity(db, actor, activity.id);
-  if (!published.ok) return refuse("refused", published.reason);
+  if (activity.points === null) return refuse("refused", "Give it points before you publish it.");
 
   const canvasCourseId = canvasIdOf(course.canvas_course_id);
   return db.transaction(async (tx) => {
-    const [row] = await tx.query<{ canvas_assignment_id: string | null; lti_resource_link_id: string | null }>(
-      "select canvas_assignment_id, lti_resource_link_id from activities where id = $1 for update",
+    const [row] = await tx.query<{ canvas_assignment_id: string | null; lti_resource_link_id: string | null; canvas_group_id: string | null }>(
+      "select canvas_assignment_id, lti_resource_link_id, canvas_group_id from activities where id = $1 for update",
       [activity.id],
     );
     const existing = row.canvas_assignment_id;
@@ -95,11 +95,12 @@ export async function assignActivity(
       return refuse("linked-by-hand", "This activity is already in Canvas. Change its due date in Canvas.");
     }
 
+    const groupId = request.groupId ?? (!existing && row.canvas_group_id ? Number(row.canvas_group_id) : undefined);
     const fields = {
       name: activity.title,
       pointsPossible: activity.points!,
       dueAt: request.dueAt,
-      ...(request.groupId !== undefined && { groupId: request.groupId }),
+      ...(groupId !== undefined && { groupId }),
       launchUrl: activityLaunchUrl(appUrl, activity.id),
     };
     let made;
@@ -121,11 +122,14 @@ export async function assignActivity(
     }
 
     const id = String(made.id);
-    await tx.query("update activities set canvas_assignment_id = $2, due_at = $3, updated_at = now() where id = $1", [
-      activity.id,
-      id,
-      request.dueAt,
-    ]);
+    // Canvas now says which group it's in, so the one it was put in is forgotten.
+    await tx.query(
+      `update activities set canvas_assignment_id = $2, due_at = $3, canvas_group_id = null,
+              status = case when $4::boolean then 'published' when not $4::boolean then 'draft' else status end,
+              updated_at = now()
+        where id = $1`,
+      [activity.id, id, request.dueAt, request.publish ?? null],
+    );
     return { ok: true, canvasAssignmentId: id, created: !existing };
   });
 }
@@ -156,6 +160,8 @@ export type AssignSetup = {
   /** Added from Canvas the old way; its dates are changed in Canvas. */
   linkedByHand: boolean;
   dueAt: Date | null;
+  /** The Canvas group it was put in before assigning (move.ts), to start the group choice there. */
+  groupId: number | null;
   /** Null when Canvas couldn't be asked (not connected, not linked, or no answer): Canvas then uses its default group. */
   groups: CanvasAssignmentGroup[] | null;
 };
@@ -168,8 +174,13 @@ export async function assignSetup(
 ): Promise<AssignSetup | null> {
   const activity = await getTaughtActivity(db, actor, activityId);
   if (!activity) return null;
-  const [row] = await db.query<{ canvas_assignment_id: string | null; lti_resource_link_id: string | null; due_at: Date | null }>(
-    "select canvas_assignment_id, lti_resource_link_id, due_at from activities where id = $1",
+  const [row] = await db.query<{
+    canvas_assignment_id: string | null;
+    lti_resource_link_id: string | null;
+    due_at: Date | null;
+    canvas_group_id: string | null;
+  }>(
+    "select canvas_assignment_id, lti_resource_link_id, due_at, canvas_group_id from activities where id = $1",
     [activity.id],
   );
   const course = await taughtCourse(db, actor, activity.courseId);
@@ -187,6 +198,7 @@ export async function assignSetup(
     canvasAssignmentId: row.canvas_assignment_id,
     linkedByHand: !row.canvas_assignment_id && Boolean(row.lti_resource_link_id),
     dueAt: row.due_at,
+    groupId: row.canvas_group_id ? Number(row.canvas_group_id) : null,
     groups,
   };
 }

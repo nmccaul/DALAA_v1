@@ -13,6 +13,7 @@ const activity = (id: string, over: Partial<Placeable> = {}): Placeable => ({
   assigned: true,
   canvasAssignmentId: null,
   ltiResourceLinkId: null,
+  canvasGroupId: null,
   ...over,
 });
 
@@ -91,16 +92,36 @@ describe("groupActivities", () => {
     ]);
   });
 
+  it("shows one put in a Canvas group but not assigned in that group, after its assignments", () => {
+    const groups = groupActivities(
+      [
+        activity("waiting", { assigned: false, canvasGroupId: "1" }),
+        activity("in", { canvasAssignmentId: "11" }),
+        activity("gone-group", { assigned: false, canvasGroupId: "77" }),
+        // Assigned since: Canvas says where it is, not the group it was put in.
+        activity("assigned-since", { canvasAssignmentId: "12", canvasGroupId: "2" }),
+      ],
+      layout,
+    );
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.activity.id)])).toEqual([
+      ["group-1", ["in", "assigned-since", "waiting"]],
+      ["group-2", []],
+      ["not-in-canvas", ["gone-group"]],
+    ]);
+    expect(groupActivities([activity("w", { assigned: false, canvasGroupId: "1" })], null).at(-1)?.rows).toHaveLength(1);
+  });
+
   it("lists every activity exactly once", () => {
     const list = [
       activity("a", { canvasAssignmentId: "11" }),
       activity("b", { canvasAssignmentId: "11" }),
       activity("c"),
       activity("d", { assigned: false }),
+      activity("e", { assigned: false, canvasGroupId: "2" }),
     ];
     for (const l of [layout, null]) {
       const ids = groupActivities(list, l).flatMap((g) => g.rows.map((r) => r.activity.id));
-      expect(ids.sort()).toEqual(["a", "b", "c", "d"]);
+      expect(ids.sort()).toEqual(["a", "b", "c", "d", "e"]);
     }
   });
 });

@@ -102,12 +102,14 @@ describe("assignActivity", () => {
   it("assigning again updates the same Canvas assignment: a new due date, or none", async () => {
     const first = await assignActivity(db, prof, asPractice(), activityId, { dueAt: due, lockAt: null, publish: false }, APP);
     if (!first.ok) throw new Error(first.reason);
+    // Published is one switch (D-061): unpublished in Canvas, a draft in DALAA.
+    expect((await row(activityId)).status).toBe("draft");
     const later = new Date("2027-02-15T06:59:00Z");
 
     const second = await assignActivity(db, prof, asPractice(), activityId, { dueAt: later, lockAt: null, publish: true }, APP);
     expect(second).toEqual({ ok: true, canvasAssignmentId: first.canvasAssignmentId, created: false });
     expect(await inCanvas(first.canvasAssignmentId)).toMatchObject({ due_at: later.toISOString(), published: true });
-    expect((await row(activityId)).due_at).toEqual(later);
+    expect(await row(activityId)).toMatchObject({ due_at: later, status: "published" });
 
     const cleared = await assignActivity(db, prof, asPractice(), activityId, { dueAt: null, lockAt: null, publish: true }, APP);
     expect(cleared.ok).toBe(true);
@@ -126,12 +128,14 @@ describe("assignActivity", () => {
       lock_at: closes.toISOString(),
       published: true,
     });
+    expect((await row(activityId)).status).toBe("published");
   });
 
   it("a new assignment left without a close date or publish choice is open and unpublished", async () => {
     const r = await assignActivity(db, prof, asPractice(), activityId, { dueAt: null }, APP);
     if (!r.ok) throw new Error(r.reason);
     expect(await inCanvas(r.canvasAssignmentId)).toMatchObject({ due_at: null, lock_at: null, published: false });
+    expect((await row(activityId)).status).toBe("draft");
   });
 
   it("two assigns at once make one Canvas assignment", async () => {
@@ -215,7 +219,7 @@ describe("assignActivity", () => {
   it("sets up the Assign page: the course's groups in order, and what's already in Canvas", async () => {
     const setup = await assignSetup(db, prof, asPractice(), activityId);
     const groups = [...PRACTICE_ASSIGNMENT_GROUPS.get(1101)!].sort((a, b) => a.position - b.position);
-    expect(setup).toEqual({ canvasAssignmentId: null, linkedByHand: false, dueAt: null, groups: groups.map((g) => expect.objectContaining({ id: g.id, name: g.name })) });
+    expect(setup).toEqual({ canvasAssignmentId: null, linkedByHand: false, dueAt: null, groupId: null, groups: groups.map((g) => expect.objectContaining({ id: g.id, name: g.name })) });
 
     const made = await assignActivity(db, prof, asPractice(), activityId, { dueAt: due }, APP);
     if (!made.ok) throw new Error(made.reason);

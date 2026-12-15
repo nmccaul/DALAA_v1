@@ -41,6 +41,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-15",
     changes: [
+      "Move to… on an activity's ⋮ menu moves it to another Canvas assignment group, in Canvas too. Moving one that isn't in Canvas yet into a group doesn't assign it: DALAA asks \"Assign it now?\", and until then it shows \"Not assigned yet\" in red. Assign's \"Students can see it now\" now sets the green check too.",
       "Edit on an activity's ⋮ menu opens a small window like Canvas's: change its name, due date and points. New points rescale the rubric to whole points, shown before you save, and an activity in Canvas changes there too.",
       "The green check on each activity is now a switch: click it to publish or unpublish, in DALAA and on its Canvas assignment together. A dashed circle means it isn't finished yet. Unpublishing one that students have started asks first.",
       "With Canvas connected, Activities uses your course's Canvas assignment groups, in Canvas's order with their weights, and shows each activity's module.",
