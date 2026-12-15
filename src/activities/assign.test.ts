@@ -8,6 +8,7 @@ import { PRACTICE_ASSIGNMENT_GROUPS } from "@/test/fake-canvas/data";
 import { createCourse, linkedCourse } from "@/test/course";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
+import { draft } from "@/tools/study-chat/test-fixtures";
 import { activityLaunchUrl, assignActivity, assignRequestFrom, assignSetup } from "./assign";
 
 const APP = "https://dalaa.test";
@@ -39,11 +40,12 @@ describe("assignActivity", () => {
   const due = new Date("2027-02-01T06:59:00Z");
   const closes = new Date("2027-02-08T06:59:00Z");
 
-  const newActivity = async (course: string, extra = "") => {
+  /** A Study Chat whose settings are complete (Ready), unless `settings` says otherwise. */
+  const newActivity = async (course: string, extra = "", settings: unknown = draft()) => {
     const [{ id }] = await db.query<{ id: string }>(
       `insert into activities (course_id, tool, title, settings, points, creation_key, created_by ${extra ? ", lti_resource_link_id" : ""})
-       values ($1, 'study-chat', 'Harbor Bikes', '{}', 12, $2, $3 ${extra ? ", $4" : ""}) returning id`,
-      extra ? [course, randomUUID(), prof.userId, extra] : [course, randomUUID(), prof.userId],
+       values ($1, 'study-chat', 'Harbor Bikes', $2::text::jsonb, 12, $3, $4 ${extra ? ", $5" : ""}) returning id`,
+      [course, JSON.stringify(settings), randomUUID(), prof.userId, ...(extra ? [extra] : [])],
     );
     return id;
   };
@@ -129,6 +131,18 @@ describe("assignActivity", () => {
       published: true,
     });
     expect((await row(activityId)).status).toBe("published");
+  });
+
+  it("won't make an unfinished activity visible to students, but adds it to Canvas unpublished (D-061)", async () => {
+    const unfinished = await newActivity(courseId, "", {});
+    const refused = await assignActivity(db, prof, asPractice(), unfinished, { dueAt: due, lockAt: null, publish: true }, APP);
+    expect(refused).toMatchObject({ ok: false, problem: "refused" });
+    expect(refused.ok ? "" : refused.reason).toMatch(/^Finish setting it up before you publish: /);
+    expect(await row(unfinished)).toEqual({ status: "draft", canvas_assignment_id: null, due_at: null });
+
+    const hidden = await assignActivity(db, prof, asPractice(), unfinished, { dueAt: due, lockAt: null, publish: false }, APP);
+    expect(hidden.ok).toBe(true);
+    expect((await row(unfinished)).status).toBe("draft");
   });
 
   it("a new assignment left without a close date or publish choice is open and unpublished", async () => {

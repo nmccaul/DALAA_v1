@@ -14,6 +14,15 @@ import type { Db } from "@/db/types";
 import { whatsMissing } from "@/tools/screens";
 import { getTaughtActivity } from "./store";
 
+/**
+ * Why an activity can't be published yet, or null when it's Ready: the one
+ * check for the publish switch and for Assign's "Students can see it now".
+ */
+export function notReadyReason(activity: Parameters<typeof whatsMissing>[0]): string | null {
+  const missing = whatsMissing(activity);
+  return missing.length > 0 ? `Finish setting it up before you publish: ${missing.join(" ")}` : null;
+}
+
 export type PublishResult = { ok: true; note?: string } | { ok: false; reason: string };
 
 export async function setPublished(
@@ -25,10 +34,8 @@ export async function setPublished(
 ): Promise<PublishResult> {
   const activity = await getTaughtActivity(db, actor, activityId);
   if (!activity) return { ok: false, reason: "That activity isn't one of yours." };
-  if (publish) {
-    const missing = whatsMissing(activity);
-    if (missing.length > 0) return { ok: false, reason: `Finish setting it up before you publish: ${missing.join(" ")}` };
-  }
+  const notReady = publish ? notReadyReason(activity) : null;
+  if (notReady) return { ok: false, reason: notReady };
   if ((activity.status === "published") === publish) return { ok: true };
 
   const [row] = await db.query<{ canvas_assignment_id: string | null; lti_resource_link_id: string | null }>(
