@@ -101,6 +101,8 @@ describe("mergeMaterials", () => {
     source: "canvas-page",
     seenBy: "students",
     createdAt: new Date("2026-11-02T00:00:00Z"),
+    modifiedBy: "prof",
+    folderId: null,
     usedIn: [],
     url: null,
     ...over,

@@ -74,6 +74,11 @@ export async function updateMaterial(
   if (body.length > MAX_CHARS) {
     return { ok: false, reason: `That's ${body.length.toLocaleString("en-US")} characters; the limit is ${MAX_CHARS.toLocaleString("en-US")} (about 40 pages).` };
   }
-  await db.query(`update ${TABLE[material.seenBy].table} set name = $2, body = $3, updated_at = now() where id = $1`, [id, name, body]);
+  await db.query(`update ${TABLE[material.seenBy].table} set name = $2, body = $3, updated_at = now(), updated_by = $4 where id = $1`, [
+    id,
+    name,
+    body,
+    actor.userId,
+  ]);
   return { ok: true };
 }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
 import type { DeleteState } from "@/components/confirm-delete";
 import { deleteMaterial } from "@/content/delete";
+import { createFolder, deleteFolder, materialRef, moveMaterials, renameFolder, type MaterialRef } from "@/content/folders";
 import { updateMaterial } from "@/content/material";
 import { saveGuide } from "@/content/guide";
 import { saveContent } from "@/content/store";
@@ -69,7 +70,49 @@ export async function deleteMaterialAction(_prev: DeleteState, form: FormData): 
   const seenBy = form.get("seenBy") === "ai" ? "ai" : "students";
   const deleted = await deleteMaterial(db(), actor, courseId, seenBy, String(form.get("materialId") ?? ""));
   if (!deleted.ok) return { error: deleted.reason };
-  redirect(`/courses/${courseId}/materials?deleted=1`);
+  redirect(`${listPath(courseId, form.get("folder"))}deleted=1`);
+}
+
+/** The Materials tab in a folder (or at the top level), ready for one more parameter. */
+function listPath(courseId: string, folder: FormDataEntryValue | null) {
+  return `/courses/${courseId}/materials?${folder ? `folder=${encodeURIComponent(String(folder))}&` : ""}`;
+}
+
+/** `name`: what the teacher typed, kept in the box when it's refused. */
+export type FolderState = { error?: string; done?: number; name?: string };
+
+/** New folder, inside the one the teacher is in (D-062). Its id is client-generated, so a double submit makes one. */
+export async function createFolderAction(_prev: FolderState, form: FormData): Promise<FolderState> {
+  const made = await createFolder(db(), await requireActor(), String(form.get("courseId") ?? ""), {
+    id: String(form.get("id") ?? ""),
+    parentId: String(form.get("parentId") ?? "") || null,
+    name: String(form.get("name") ?? ""),
+  });
+  return made.ok ? { done: Date.now() } : { error: made.reason, name: String(form.get("name") ?? "") };
+}
+
+/** Rename… on a folder's ⋮ menu. */
+export async function renameFolderAction(_prev: FolderState, form: FormData): Promise<FolderState> {
+  const courseId = String(form.get("courseId") ?? "");
+  const renamed = await renameFolder(db(), await requireActor(), courseId, String(form.get("id") ?? ""), String(form.get("name") ?? ""));
+  return renamed.ok ? { done: Date.now() } : { error: renamed.reason, name: String(form.get("name") ?? "") };
+}
+
+/** Delete on an empty folder's ⋮ menu, after the teacher confirms. */
+export async function deleteFolderAction(_prev: DeleteState, form: FormData): Promise<DeleteState> {
+  const courseId = String(form.get("courseId") ?? "");
+  const deleted = await deleteFolder(db(), await requireActor(), courseId, String(form.get("id") ?? ""));
+  if (!deleted.ok) return { error: deleted.reason };
+  redirect(`${listPath(courseId, form.get("folder"))}folderdeleted=1`);
+}
+
+export type MoveMaterialsState = { error?: string; moved?: number; at?: number };
+
+/** Move… for the ticked rows, or one row's ⋮ menu (D-062): into a folder, or the top level (an empty `folderId`). */
+export async function moveMaterialsAction(_prev: MoveMaterialsState, form: FormData): Promise<MoveMaterialsState> {
+  const items = form.getAll("items").map((v) => materialRef(String(v))).filter((r): r is MaterialRef => r !== null);
+  const moved = await moveMaterials(db(), await requireActor(), String(form.get("courseId") ?? ""), items, String(form.get("folderId") ?? "") || null);
+  return moved.ok ? { moved: moved.moved, at: Date.now() } : { error: moved.reason };
 }
 
 export type EditMaterialState = { error?: string };

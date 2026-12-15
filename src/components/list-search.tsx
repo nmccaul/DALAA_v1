@@ -114,6 +114,11 @@ export function WhenUnfiltered({ children }: { children: ReactNode }) {
   return useUnfiltered() ? children : null;
 }
 
+/** Shows only while something is searched for or filtered: a flat list of matches instead of the folders (Materials, D-062). */
+export function WhenFiltered({ children }: { children: ReactNode }) {
+  return useUnfiltered() ? null : children;
+}
+
 /** Says so when the teacher searched or filtered and nothing in `texts` matched. */
 export function NoMatches({ texts, facets, noun }: { texts: readonly string[]; facets?: readonly Facets[]; noun: string }) {
   const { query, chosen } = use(Query);

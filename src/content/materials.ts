@@ -24,6 +24,10 @@ export type Material = {
   seenBy: "students" | "ai";
   /** When it was last edited on its page, or added. */
   createdAt: Date;
+  /** Who last edited it, or added it. */
+  modifiedBy: string;
+  /** Its folder (D-062); null at the course's top level. */
+  folderId: string | null;
   /** The activities that use it; `published` ones students can already open. */
   usedIn: { id: string; title: string; published: boolean }[];
 };
@@ -33,15 +37,17 @@ export async function listCourseMaterials(db: Db, actor: Actor, courseId: string
   if (!(await getTaughtCourse(db, actor, courseId))) return [];
   return db.query<Material>(
     `select m.id, m.name, m.source, m.source_url as url, m.seen_by as "seenBy", coalesce(m.updated_at, m.created_at) as "createdAt",
+            u.display_name as "modifiedBy", m.folder_id as "folderId",
             coalesce((select json_agg(json_build_object('id', a.id, 'title', a.title, 'published', a.status = 'published') order by a.title)
                         from activities a
                        where a.course_id = m.course_id
                          and exists (select 1 from activity_materials am
                                       where am.activity_id = a.id
                                         and (case m.seen_by when 'students' then am.content_id else am.guide_id end) = m.id)), '[]') as "usedIn"
-       from (select id, course_id, name, source, source_url, created_at, updated_at, 'students' as seen_by from course_content
+       from (select id, course_id, name, source, source_url, created_at, updated_at, coalesce(updated_by, created_by) as modified_by, folder_id, 'students' as seen_by from course_content
              union all
-             select id, course_id, name, source, source_url, created_at, updated_at, 'ai' from course_guides) m
+             select id, course_id, name, source, source_url, created_at, updated_at, coalesce(updated_by, created_by), folder_id, 'ai' from course_guides) m
+       join users u on u.id = m.modified_by
       where m.course_id = $1
       order by m.created_at desc, m.name`,
     [courseId],
@@ -58,6 +64,10 @@ export type MaterialRow = {
   seenBy: Material["seenBy"] | "canvas";
   usedIn: Material["usedIn"];
   date: Date;
+  /** Who last edited the saved material; null for a Canvas item, which Canvas keeps. */
+  modifiedBy: string | null;
+  /** The saved material's folder; null at the top level, and for a Canvas item, which lists under "From Canvas". */
+  folderId: string | null;
   url: string | null;
   /** The saved material's id (with `seenBy`, which table); null for a Canvas item nothing has saved yet. */
   savedId: string | null;
@@ -75,12 +85,12 @@ export function mergeMaterials(saved: Material[], canvas: CanvasContentList | nu
   const fromCanvas = new Map<string, MaterialRow>();
   if (canvas) {
     for (const p of canvas.pages) {
-      const row: MaterialRow = { key: `page-${p.page_id}`, name: p.title, source: "canvas-page", seenBy: "canvas", usedIn: [], date: new Date(p.updated_at), url: null, savedId: null, canvas: { kind: "page", url: p.url } };
+      const row: MaterialRow = { key: `page-${p.page_id}`, name: p.title, source: "canvas-page", seenBy: "canvas", usedIn: [], date: new Date(p.updated_at), modifiedBy: null, folderId: null, url: null, savedId: null, canvas: { kind: "page", url: p.url } };
       fromCanvas.set(`canvas-page:${p.title}`, row);
       rows.push(row);
     }
     for (const f of canvas.files) {
-      const row: MaterialRow = { key: `file-${f.id}`, name: titleFromFileName(f.display_name), source: "canvas-file", seenBy: "canvas", usedIn: [], date: new Date(f.updated_at), url: null, savedId: null, canvas: { kind: "file", id: f.id } };
+      const row: MaterialRow = { key: `file-${f.id}`, name: titleFromFileName(f.display_name), source: "canvas-file", seenBy: "canvas", usedIn: [], date: new Date(f.updated_at), modifiedBy: null, folderId: null, url: null, savedId: null, canvas: { kind: "file", id: f.id } };
       // Saved before 2026-11-27 under the file's own name; since then under the tidied one (read.ts).
       for (const name of [f.display_name, f.filename, titleFromFileName(f.display_name), titleFromFileName(f.filename)]) {
         fromCanvas.set(`canvas-file:${name}`, row);
@@ -95,7 +105,7 @@ export function mergeMaterials(saved: Material[], canvas: CanvasContentList | nu
       match.savedId ??= m.id;
       match.usedIn = [...match.usedIn, ...m.usedIn.filter((a) => !match.usedIn.some((b) => b.id === a.id))];
     } else {
-      rows.push({ key: `${m.seenBy}-${m.id}`, name: m.name, source: m.source, seenBy: m.seenBy, usedIn: m.usedIn, date: m.createdAt, url: m.url, savedId: m.id, canvas: null });
+      rows.push({ key: `${m.seenBy}-${m.id}`, name: m.name, source: m.source, seenBy: m.seenBy, usedIn: m.usedIn, date: m.createdAt, modifiedBy: m.modifiedBy, folderId: m.folderId, url: m.url, savedId: m.id, canvas: null });
     }
   }
   return rows.sort((a, b) => b.date.getTime() - a.date.getTime() || a.name.localeCompare(b.name));

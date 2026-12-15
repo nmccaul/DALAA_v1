@@ -24,6 +24,8 @@ describe("pick values", () => {
     url: null,
     seenBy: "students",
     createdAt: new Date("2026-11-01"),
+    modifiedBy: "prof",
+    folderId: null,
     usedIn: [],
     ...m,
   });
