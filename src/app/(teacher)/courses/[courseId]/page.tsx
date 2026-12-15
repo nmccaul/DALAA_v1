@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -18,10 +17,11 @@ import { keepFrom } from "@/courses/origin";
 import { COURSE_MENU_LABEL } from "@/lti/config";
 import { db } from "@/db/client";
 import { activityAnchor, activityListPath, editActivityPath, NOT_IN_CANVAS_ANCHOR, teacherActivityPath } from "@/tools/catalog";
-import { describeActivity } from "@/tools/screens";
+import { describeActivity, whatsMissing } from "@/tools/screens";
 import { copyActivityAction } from "./actions";
 import { DeleteActivity } from "./delete-activity";
 import { DraftReminder } from "./draft-reminder";
+import { PublishToggle } from "./publish-toggle";
 import { activitiesView } from "./view";
 
 const pointsFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
@@ -196,8 +196,7 @@ function ActivityGroup({
 
 /**
  * A Canvas-style row (D-061): the kind's icon, the title, its Canvas module,
- * what it is with its due date and points, then whether students can see it
- * and a ⋮ menu.
+ * what it is with its due date and points, then the publish switch and a ⋮ menu.
  */
 function CourseRow({
   activity: a,
@@ -233,7 +232,14 @@ function CourseRow({
           {published && ` · ${a.submitted} submitted · ${a.graded} graded`}
         </span>
       </div>
-      <PublishIcon published={published} />
+      <PublishToggle
+        activityId={a.id}
+        courseId={courseId}
+        title={a.title}
+        published={published}
+        ready={whatsMissing(a).length === 0}
+        started={a.started}
+      />
       <RowMenu label={`Actions for ${a.title}`}>
         <Link href={editActivityPath(courseId, a)} className={rowMenuItem}>
           Edit
@@ -253,20 +259,6 @@ function CourseRow({
         <DeleteActivity activity={a} label="Delete…" labelClassName={`${rowMenuItem} hover:text-danger`} />
       </RowMenu>
     </li>
-  );
-}
-
-/** Whether students can see it, as stored: Canvas's green check, or a grey circle for a draft. */
-function PublishIcon({ published }: { published: boolean }) {
-  const text = published ? "Published" : "Draft: students can’t see it";
-  return (
-    <span role="img" aria-label={text} title={text} className="grid size-9 shrink-0 place-items-center">
-      {published ? (
-        <CheckCircle size={24} weight="fill" className="text-success" aria-hidden />
-      ) : (
-        <Circle size={24} className="text-muted" aria-hidden />
-      )}
-    </span>
   );
 }
 
