@@ -2,12 +2,14 @@ import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listCourseActivities } from "@/activities/queries";
+import { sharesTags } from "@/activities/tags";
 import { AI_ONLY_EXPLAINED } from "@/content/guide-label";
 import { loadTaughtCourse } from "@/courses/load";
 import { setupPath } from "@/courses/setup-paths";
 import { db } from "@/db/client";
 import { isLtiCourse } from "@/lti/roster";
 import { activityListPath, LIVE_TOOLS, newActivityPath } from "@/tools/catalog";
+import { shareTagsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Course setup" };
 
@@ -18,7 +20,11 @@ export const metadata: Metadata = { title: "Course setup" };
  */
 export default async function SetupTabPage({ params }: PageProps<"/courses/[courseId]/setup">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
-  const [activities, fromLti] = await Promise.all([listCourseActivities(db(), actor, course.id), isLtiCourse(db(), course.id)]);
+  const [activities, fromLti, sharing] = await Promise.all([
+    listCourseActivities(db(), actor, course.id),
+    isLtiCourse(db(), course.id),
+    sharesTags(db(), actor, course.id),
+  ]);
   const connected = course.canvasLinked || fromLti;
 
   const steps = [
@@ -113,6 +119,36 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
             <b>Help</b>: give feedback and see what&apos;s new.
           </li>
         </ul>
+      </section>
+
+      <section id="tags" className={`${section} scroll-mt-4`}>
+        <h3 className="text-lg font-bold">Your tags</h3>
+        <form action={shareTagsAction} className="flex items-start gap-3">
+          <input type="hidden" name="courseId" value={course.id} />
+          <input type="hidden" name="share" value={sharing ? "0" : "1"} />
+          <button
+            type="submit"
+            role="switch"
+            aria-checked={sharing}
+            aria-labelledby="share-tags-label"
+            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors ${sharing ? "border-accent bg-accent" : "border-border-strong bg-subtle"}`}
+          >
+            <span
+              aria-hidden
+              className={`absolute top-0.5 size-[18px] rounded-full bg-surface shadow transition-[left] ${sharing ? "left-[22px]" : "left-0.5"}`}
+            />
+          </button>
+          <span className="flex flex-col">
+            <span id="share-tags-label" className="font-medium">
+              Share my tags with others who teach this course
+            </span>
+            <span className="text-sm text-muted">
+              {sharing
+                ? "They see your tags on this course's activities, and can put them on and take them off."
+                : "Your tags (⋮ › Tags… on an activity) are yours in all your courses. Only you see them here."}
+            </span>
+          </span>
+        </form>
       </section>
 
       <section className={section}>

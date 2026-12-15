@@ -6,6 +6,7 @@ import { assignToCanvasOn } from "@/activities/assign";
 import { courseCanvasLayout, groupActivities, LAYOUT_PROBLEM, type ListGroup } from "@/activities/canvas-layout";
 import { REMINDER_COOKIE, showsReminder } from "@/activities/draft-reminder";
 import { STAYS_IN_CANVAS } from "@/activities/move";
+import { courseTagging, type Tag } from "@/activities/tags";
 import { listCourseActivities, listOtherCourseActivities, type ActivityRow, type OtherCourseActivity } from "@/activities/queries";
 import { loginIdLabel } from "@/auth/login-id";
 import { ActivityMenu } from "@/components/activity-menu";
@@ -15,6 +16,7 @@ import { RowMenu } from "@/components/row-menu";
 import { Button, EmptyState, rowMenuItem } from "@/components/ui";
 import { loadTaughtCourse } from "@/courses/load";
 import { keepFrom } from "@/courses/origin";
+import { setupPath } from "@/courses/setup-paths";
 import { COURSE_MENU_LABEL } from "@/lti/config";
 import { db } from "@/db/client";
 import { activityAnchor, activityListPath, editActivityPath, NOT_IN_CANVAS_ANCHOR, teacherActivityPath } from "@/tools/catalog";
@@ -26,6 +28,7 @@ import { EditActivity } from "./edit-activity";
 import { AssignNow, MoveActivity } from "./move-activity";
 import { DraftReminder } from "./draft-reminder";
 import { PublishToggle } from "./publish-toggle";
+import { TagActivity } from "./tag-activity";
 import { activitiesView } from "./view";
 
 const pointsFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
@@ -40,9 +43,10 @@ const points = (p: number | null) => (p === null ? "" : ` · ${pointsFormat.form
 export default async function CourseAssignmentsPage({ params, searchParams }: PageProps<"/courses/[courseId]">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
-  const [activities, elsewhere] = await Promise.all([
+  const [activities, elsewhere, tagging] = await Promise.all([
     listCourseActivities(db(), actor, course.id),
     listOtherCourseActivities(db(), actor, course.id),
+    courseTagging(db(), actor, course.id),
   ]);
   const create = <ActivityMenu courseId={course.id} />;
   // Every kind, before creating one (feedback e4a2f33b).
@@ -170,6 +174,8 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
               assignOn={assignOn}
               canvasGroups={canvasGroups}
               groupKey={g.key}
+              tags={tagging.tags}
+              tagged={tagging.on.get(a.id) ?? []}
             />
           )}
         </ActivityGroup>
@@ -262,6 +268,8 @@ function CourseRow({
   assignOn,
   canvasGroups,
   groupKey,
+  tags,
+  tagged,
 }: {
   activity: ActivityRow;
   module: string | null;
@@ -270,6 +278,9 @@ function CourseRow({
   canvasGroups: { id: string; name: string }[];
   /** The list group it shows in (ListGroup's key). */
   groupKey: string;
+  /** Every tag the teacher sees in the course, and the ids of those this activity has. */
+  tags: Tag[];
+  tagged: string[];
 }) {
   /** The Canvas group it shows in; null in "In Canvas" and "Not in Canvas yet". */
   const groupId = canvasGroupOf(groupKey);
@@ -319,6 +330,17 @@ function CourseRow({
           {points(a.points)}
           {published && ` · ${a.submitted} submitted · ${a.graded} graded`}
         </span>
+        {tagged.length > 0 && (
+          <span className="mt-1.5 flex flex-wrap gap-1.5">
+            {tags
+              .filter((t) => tagged.includes(t.id))
+              .map((t) => (
+                <span key={t.id} className="rounded-full border border-border bg-subtle px-2 py-0.5 text-[12px] text-text">
+                  {t.name}
+                </span>
+              ))}
+          </span>
+        )}
         {waiting && (
           <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px] font-bold text-danger">
             Not assigned yet. Students can&apos;t see it.
@@ -370,6 +392,14 @@ function CourseRow({
             {a.assigned ? "Change due date" : "Assign"}
           </Link>
         )}
+        <TagActivity
+          activityId={a.id}
+          courseId={courseId}
+          title={a.title}
+          tags={tags}
+          on={tagged}
+          setupHref={`${setupPath(courseId)}#tags`}
+        />
         <CopyButton activityId={a.id} courseId={courseId} label="Copy" menuItem />
         <div className="my-1 border-t border-border" />
         <DeleteActivity activity={a} label="Delete…" labelClassName={`${rowMenuItem} hover:text-danger`} />

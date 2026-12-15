@@ -41,6 +41,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-15",
     changes: [
+      "Tag your activities: Tags… on an activity's ⋮ menu. Your tags are yours in all your courses, and show on each row. To let others who teach a course see and use them there, turn on \"Share my tags\" on that course's Setup tab.",
       "Drag an activity by its handle to reorder it or move it to another group, and the order changes in Canvas too. With the keyboard, the up and down arrows move it within its group. Something already in Canvas can't be dragged to \"Not in Canvas yet\"; the list says why while you hold it there.",
       "Move to… on an activity's ⋮ menu moves it to another Canvas assignment group, in Canvas too. Moving one that isn't in Canvas yet into a group doesn't assign it: DALAA asks \"Assign it now?\", and until then it shows \"Not assigned yet\" in red. Assign's \"Students can see it now\" now sets the green check too.",
       "Edit on an activity's ⋮ menu opens a small window like Canvas's: change its name, due date and points. New points rescale the rubric to whole points, shown before you save, and an activity in Canvas changes there too.",

@@ -115,6 +115,23 @@ export function coursesTakenBy(actor: Actor, alias = "c"): Scope {
 }
 
 /**
+ * Tags the actor sees in a course (D-061): their own, and those of others who
+ * teach the course and share their tags there. Pair it with a check that the
+ * actor teaches the course: this says whose tags, not whose course.
+ */
+export function tagsVisibleIn(actor: Actor, courseId: string, alias = "t"): Scope {
+  if (!actor.isStaff) return MATCH_NOTHING;
+  const a = checkAlias(alias);
+  return {
+    text: `(${a}.owner_id = $1 or exists (select 1 from course_tag_shares s
+                                          join course_members cm on cm.course_id = s.course_id and cm.user_id = s.owner_id
+                                         where s.course_id = $2 and s.owner_id = ${a}.owner_id
+                                           and cm.role = 'instructor' and cm.status = 'active'))`,
+    values: [actor.userId, courseId],
+  };
+}
+
+/**
  * Feedback reports the actor may read: every one for an admin (the inbox),
  * none otherwise. Reporters send reports; they don't browse them.
  */

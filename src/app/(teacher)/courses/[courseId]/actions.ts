@@ -7,6 +7,7 @@ import { copyActivity } from "@/activities/copy";
 import { editActivity } from "@/activities/edit";
 import { moveActivity } from "@/activities/move";
 import { setPublished } from "@/activities/publish";
+import { setActivityTags } from "@/activities/tags";
 import { deleteActivity } from "@/activities/delete";
 import { requireActor } from "@/auth/current";
 import { clientFor } from "@/canvas/connection";
@@ -122,4 +123,24 @@ async function move(courseId: string, activityId: string, groupId: string | null
   if (!result.ok) return result.reason;
   if (result.assignNow && assignToCanvasOn()) redirect(`/courses/${courseId}?assignnow=${activityId}#${activityAnchor(activityId)}`);
   revalidatePath(`/courses/${courseId}`);
+}
+
+export type TagState = { error?: string; saved?: number };
+
+/**
+ * Tags… on an Activities row (D-061): the ticked tags (`tagId`, repeated)
+ * stay or go on, the rest it sees come off, and each `newTag` becomes one of
+ * the teacher's tags and goes on.
+ */
+export async function tagActivityAction(_prev: TagState, form: FormData): Promise<TagState> {
+  const result = await setActivityTags(
+    db(),
+    await requireActor(),
+    String(form.get("activityId") ?? ""),
+    form.getAll("tagId").map(String),
+    form.getAll("newTag").map(String),
+  );
+  if (!result.ok) return { error: result.reason };
+  revalidatePath(`/courses/${String(form.get("courseId") ?? "")}`);
+  return { saved: Date.now() };
 }
