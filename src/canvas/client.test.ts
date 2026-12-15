@@ -191,6 +191,7 @@ describe("assignments", () => {
   it("leaves out every field not given", () => {
     expect(assignmentBody({})).toEqual({ assignment: {} });
     expect(assignmentBody({ published: false })).toEqual({ assignment: { published: false } });
+    expect(assignmentBody({ groupId: 7, position: 2 })).toEqual({ assignment: { assignment_group_id: 7, position: 2 } });
   });
 });
 

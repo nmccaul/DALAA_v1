@@ -21,6 +21,7 @@ import { activityAnchor, activityListPath, editActivityPath, NOT_IN_CANVAS_ANCHO
 import { describeActivity, screensFor, whatsMissing } from "@/tools/screens";
 import { copyActivityAction } from "./actions";
 import { DeleteActivity } from "./delete-activity";
+import { DragHandle, DropGroup, MoveStatus } from "./drag-list";
 import { EditActivity } from "./edit-activity";
 import { AssignNow, MoveActivity } from "./move-activity";
 import { DraftReminder } from "./draft-reminder";
@@ -154,7 +155,13 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
         />
       )}
       {groups.map((g) => (
-        <ActivityGroup key={g.key} group={g} empty={emptyText(g.key, assignOn)}>
+        <ActivityGroup
+          key={g.key}
+          group={g}
+          empty={emptyText(g.key, assignOn)}
+          // Dragging needs Canvas's groups, as Move to… does; "In Canvas" (not found there) takes no drops.
+          dropInto={canvasGroups.length > 0 && g.key !== "in-canvas" ? course.id : null}
+        >
           {(a, module) => (
             <CourseRow
               activity={a}
@@ -162,11 +169,12 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
               courseId={course.id}
               assignOn={assignOn}
               canvasGroups={canvasGroups}
-              groupId={canvasGroupOf(g.key)}
+              groupKey={g.key}
             />
           )}
         </ActivityGroup>
       ))}
+      {canvasGroups.length > 0 && <MoveStatus />}
       <NoMatches texts={activities.map((a) => a.title)} noun="activities" />
     </ListSearch>
   );
@@ -190,18 +198,21 @@ function emptyText(key: string, assignOn: boolean): string | null {
  * One group of the list, like a Canvas assignment group (D-061): its name,
  * its share of the grade when Canvas weights groups, and how many activities
  * it holds, then its rows. While searching it hides when none of its rows match.
+ * `dropInto`: the course, when rows can be dragged into it.
  */
 function ActivityGroup({
   group: g,
   empty,
+  dropInto,
   children,
 }: {
   group: ListGroup<ActivityRow>;
   empty: string | null;
+  dropInto: string | null;
   children: (a: ActivityRow, module: string | null) => ReactNode;
 }) {
   const count = `${g.rows.length} ${g.rows.length === 1 ? "activity" : "activities"}`;
-  const section = (
+  const plain = (
     <section id={g.key} aria-label={g.title} className="scroll-mt-4 border border-border">
       <h2 className="flex flex-wrap items-baseline gap-x-2 border-b border-border bg-subtle px-4 py-2.5 text-base font-bold">
         {g.title}
@@ -223,6 +234,19 @@ function ActivityGroup({
       )}
     </section>
   );
+  const section = dropInto ? (
+    <DropGroup
+      courseId={dropInto}
+      groupKey={g.key}
+      groupId={canvasGroupOf(g.key)}
+      outOfCanvas={g.key === NOT_IN_CANVAS_ANCHOR}
+      staysInCanvas={STAYS_IN_CANVAS}
+    >
+      {plain}
+    </DropGroup>
+  ) : (
+    plain
+  );
   return g.rows.length === 0 ? section : <SearchGroup texts={g.rows.map((r) => r.activity.title)}>{section}</SearchGroup>;
 }
 
@@ -237,24 +261,47 @@ function CourseRow({
   courseId,
   assignOn,
   canvasGroups,
-  groupId,
+  groupKey,
 }: {
   activity: ActivityRow;
   module: string | null;
   courseId: string;
   assignOn: boolean;
   canvasGroups: { id: string; name: string }[];
-  /** The Canvas group it shows in; null in "In Canvas" and "Not in Canvas yet". */
-  groupId: string | null;
+  /** The list group it shows in (ListGroup's key). */
+  groupKey: string;
 }) {
+  /** The Canvas group it shows in; null in "In Canvas" and "Not in Canvas yet". */
+  const groupId = canvasGroupOf(groupKey);
   const { label, icon: Icon } = describeActivity(a);
   const base = `/courses/${courseId}`;
   const published = a.status === "published";
   const assignHref = assignOn ? `${base}/activities/${a.id}/assign` : null;
   const linkedByHand = !a.canvasAssignmentId && a.ltiResourceLinkId !== null;
   const waiting = !a.assigned && groupId !== null;
+  // What Move to… moves can be dragged; one in Canvas found in no group can't.
+  const movable = canvasGroups.length > 0 && !linkedByHand && (a.canvasAssignmentId ? groupId !== null : !a.assigned);
+  const inCanvasHere = movable && Boolean(a.canvasAssignmentId);
   return (
-    <li id={activityAnchor(a.id)} className="flex scroll-mt-4 items-center gap-x-4 py-3 pr-2 pl-4 hover:bg-subtle">
+    <li
+      id={activityAnchor(a.id)}
+      data-activity={a.id}
+      data-in-canvas={inCanvasHere ? "" : undefined}
+      className="flex scroll-mt-4 items-center gap-x-4 py-3 pr-2 pl-4 hover:bg-subtle data-[drop=after]:shadow-[inset_0_-3px_0_var(--color-accent)] data-[drop=before]:shadow-[inset_0_3px_0_var(--color-accent)]"
+    >
+      {canvasGroups.length > 0 &&
+        (movable ? (
+          <DragHandle
+            courseId={courseId}
+            activityId={a.id}
+            title={a.title}
+            inCanvas={inCanvasHere}
+            groupKey={groupKey}
+            groupId={groupId}
+          />
+        ) : (
+          <span aria-hidden className="-ml-2 w-[26px] shrink-0" />
+        ))}
       {Icon && (
         <span className="shrink-0">
           <Icon size={24} aria-hidden />
@@ -302,7 +349,7 @@ function CourseRow({
           linkedByHand={linkedByHand}
           moreHref={editActivityPath(courseId, a)}
         />
-        {canvasGroups.length > 0 && !linkedByHand && (a.canvasAssignmentId || !a.assigned) && (
+        {movable && (
           <MoveActivity
             activityId={a.id}
             courseId={courseId}

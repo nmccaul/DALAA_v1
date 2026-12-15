@@ -96,14 +96,30 @@ export type MoveState = { error?: string; moved?: number };
  * then, so the question is the page's, not the row's popup's.
  */
 export async function moveActivityAction(_prev: MoveState, form: FormData): Promise<MoveState> {
+  const group = String(form.get("groupId") ?? "");
+  const error = await move(String(form.get("courseId") ?? ""), String(form.get("activityId") ?? ""), group || null, undefined);
+  return error ? { error } : { moved: Date.now() };
+}
+
+/**
+ * Dropping a dragged row, or moving it with the arrow keys (D-061): to
+ * `groupId` (null: "Not in Canvas yet"), above `before` (null: the end).
+ * Returns why not, or nothing.
+ */
+export async function dropActivityAction(
+  courseId: string,
+  activityId: string,
+  groupId: string | null,
+  before: string | null,
+): Promise<string | undefined> {
+  return move(courseId, activityId, groupId, before);
+}
+
+async function move(courseId: string, activityId: string, groupId: string | null, before: string | null | undefined) {
   const actor = await requireActor();
   const canvas = await clientFor(db(), actor).catch(() => null);
-  const group = String(form.get("groupId") ?? "");
-  const activityId = String(form.get("activityId") ?? "");
-  const result = await moveActivity(db(), actor, canvas, activityId, group || null);
-  if (!result.ok) return { error: result.reason };
-  const courseId = String(form.get("courseId") ?? "");
+  const result = await moveActivity(db(), actor, canvas, activityId, groupId, before);
+  if (!result.ok) return result.reason;
   if (result.assignNow && assignToCanvasOn()) redirect(`/courses/${courseId}?assignnow=${activityId}#${activityAnchor(activityId)}`);
   revalidatePath(`/courses/${courseId}`);
-  return { moved: Date.now() };
 }

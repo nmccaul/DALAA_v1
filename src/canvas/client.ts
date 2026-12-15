@@ -130,6 +130,8 @@ export type AssignmentInput = {
   lockAt: Date | null;
   /** Canvas's default group when left out. */
   groupId?: number;
+  /** Its place in its group, from 1; Canvas moves the others down (D-061: dragging in the list). */
+  position?: number;
   published: boolean;
   /** The LTI launch URL for the activity (`<APP_URL>/api/lti/launch?activity_id=<uuid>`). */
   launchUrl: string;
@@ -143,6 +145,7 @@ export function assignmentBody(input: Partial<AssignmentInput>): { assignment: R
   if (input.dueAt !== undefined) a.due_at = input.dueAt?.toISOString() ?? null;
   if (input.lockAt !== undefined) a.lock_at = input.lockAt?.toISOString() ?? null;
   if (input.groupId !== undefined) a.assignment_group_id = input.groupId;
+  if (input.position !== undefined) a.position = input.position;
   if (input.published !== undefined) a.published = input.published;
   if (input.launchUrl !== undefined) {
     a.submission_types = ["external_tool"];

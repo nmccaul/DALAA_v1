@@ -96,6 +96,46 @@ describe("moveActivity", () => {
     expect(String(await groupInCanvas(made.canvasAssignmentId))).toBe(first);
   });
 
+  it("places one dragged in Canvas above the activity it was dropped on, or at the end, in Canvas's order", async () => {
+    const assigned = async (group: string) => {
+      const id = await activity();
+      const made = await assignActivity(db, prof, practice(), id, { dueAt: null, groupId: Number(group) }, APP);
+      if (!made.ok) throw new Error(made.reason);
+      return { id, canvas: Number(made.canvasAssignmentId) };
+    };
+    const [a, b, c] = [await assigned(first), await assigned(first), await assigned(first)];
+    const d = await assigned(second);
+    // Canvas's order of these, wherever other tests' assignments sit.
+    const order = async (group: string) =>
+      (await fakeCanvasClient().assignmentGroupsWithAssignments(1101))
+        .find((g) => String(g.id) === group)!
+        .assignments!.map((x) => x.id)
+        .filter((x) => [a, b, c, d].some((m) => m.canvas === x));
+    const name = (ids: number[]) => ids.map((x) => [a, b, c, d].find((m) => m.canvas === x)!.id);
+
+    expect(await moveActivity(db, prof, practice(), c.id, first, a.id)).toEqual({ ok: true, assignNow: false });
+    expect(name(await order(first))).toEqual([c.id, a.id, b.id]);
+    // Down: above the one after b, i.e. the end.
+    await moveActivity(db, prof, practice(), c.id, first, null);
+    expect(name(await order(first))).toEqual([a.id, b.id, c.id]);
+    // Into another group, above d.
+    await moveActivity(db, prof, practice(), a.id, second, d.id);
+    expect(name(await order(first))).toEqual([b.id, c.id]);
+    expect(name(await order(second))).toEqual([a.id, d.id]);
+    expect(await moveActivity(db, prof, practice(), a.id, "424242", null)).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/doesn't have that group/),
+    });
+  });
+
+  it("dragging one not in Canvas within its own group changes nothing and doesn't ask to assign", async () => {
+    const id = await activity();
+    await moveActivity(db, prof, null, id, second);
+    expect(await moveActivity(db, prof, null, id, second, null)).toEqual({ ok: true, assignNow: false });
+    expect(await moveActivity(db, prof, null, id, first, null)).toEqual({ ok: true, assignNow: true });
+    expect((await stored(id)).canvas_group_id).toBe(first);
+  });
+
   it("leaves one added from Canvas by hand to Canvas, and refuses what isn't yours or isn't a group", async () => {
     const linked = await activity("link-1");
     expect(await moveActivity(db, prof, practice(), linked, second)).toMatchObject({ ok: false, reason: expect.stringMatching(/move it in Canvas/) });

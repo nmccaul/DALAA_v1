@@ -150,6 +150,7 @@ function invalid(courseId: number, a: AssignmentFields): Response | null {
     const v = a[key];
     if (key in a && v !== null && (typeof v !== "string" || Number.isNaN(Date.parse(v)))) return canvasError(400, `${key} is invalid`);
   }
+  if ("position" in a && (typeof a.position !== "number" || !Number.isInteger(a.position))) return canvasError(400, "position is invalid");
   if ("assignment_group_id" in a && !PRACTICE_ASSIGNMENT_GROUPS.get(courseId)?.some((g) => g.id === a.assignment_group_id))
     return canvasError(400, "assignment_group_id is invalid");
   return null;
@@ -204,8 +205,14 @@ function updateAssignment(courseId: number, id: number, body: unknown): Response
   if (!a) return canvasError(400, "assignment is required");
   const error = invalid(courseId, a);
   if (error) return error;
-  list[at] = applyFields(list[at], a);
-  return json(list[at]);
+  const moved = applyFields(list[at], a);
+  list.splice(at, 1);
+  // Like Canvas: `position` is its place in its (new) group, from 1; the rest move down.
+  const group = list.filter((x) => x.assignment_group_id === moved.assignment_group_id);
+  const place = typeof a.position === "number" ? Math.min(Math.max(Math.trunc(a.position), 1), group.length + 1) : null;
+  const before = place === null ? null : group[place - 1];
+  list.splice(before ? list.indexOf(before) : place === null ? at : list.length, 0, moved);
+  return json(moved);
 }
 
 /** A file as the API lists it: with a verifier download link, like Canvas. */
