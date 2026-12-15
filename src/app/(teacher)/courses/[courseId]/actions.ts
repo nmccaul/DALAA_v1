@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { copyActivity } from "@/activities/copy";
+import { editActivity } from "@/activities/edit";
 import { setPublished } from "@/activities/publish";
 import { deleteActivity } from "@/activities/delete";
 import { requireActor } from "@/auth/current";
@@ -54,4 +55,31 @@ export async function publishAction(_prev: PublishState, form: FormData): Promis
   if (!result.ok) return { error: result.reason };
   revalidatePath(`/courses/${String(form.get("courseId") ?? "")}`);
   return { note: result.note };
+}
+
+export type EditState = { error?: string; saved?: number };
+
+/**
+ * The Edit Activity popup's Save (D-061). The due date arrives as an ISO
+ * string (the browser converts the teacher's time); blank is none. Points
+ * blank leaves them as they are.
+ */
+export async function editActivityAction(_prev: EditState, form: FormData): Promise<EditState> {
+  const actor = await requireActor();
+  const due = String(form.get("dueAt") ?? "");
+  const dueAt = due ? new Date(due) : null;
+  if (dueAt && Number.isNaN(dueAt.getTime())) return { error: "That due date isn't a date." };
+  const pointsText = String(form.get("points") ?? "").trim();
+  const points = pointsText ? Number(pointsText) : null;
+  if (points !== null && !Number.isFinite(points)) return { error: "Points must be a number." };
+
+  const canvas = await clientFor(db(), actor).catch(() => null);
+  const result = await editActivity(db(), actor, canvas, String(form.get("activityId") ?? ""), {
+    title: String(form.get("title") ?? ""),
+    dueAt,
+    points,
+  });
+  if (!result.ok) return { error: result.reason };
+  revalidatePath(`/courses/${String(form.get("courseId") ?? "")}`);
+  return { saved: Date.now() };
 }

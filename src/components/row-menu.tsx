@@ -1,18 +1,27 @@
 "use client";
 
 import { DotsThreeVertical } from "@phosphor-icons/react";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useDismiss } from "./use-dismiss";
 
 /**
  * A row's ⋮ menu, like Canvas's (D-061): a list of actions for one row.
  * `label` names the row for screen readers ("Actions for Week 1 chat").
  * Items use `rowMenuItem` (`ui.tsx`). A dialog opened from an item keeps the menu open
- * behind it, so the dialog stays on screen.
+ * behind it, so the dialog stays on screen, and closing the dialog closes the menu.
  */
 export function RowMenu({ label, children }: { label: string; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useDismiss(ref);
+  useEffect(() => {
+    const menu = ref.current;
+    // A dialog's `close` doesn't bubble; listening in the capture phase still hears it.
+    const close = (e: Event) => {
+      if (e.target instanceof HTMLDialogElement && menu) menu.open = false;
+    };
+    menu?.addEventListener("close", close, true);
+    return () => menu?.removeEventListener("close", close, true);
+  }, []);
 
   return (
     <details ref={ref} className="relative">

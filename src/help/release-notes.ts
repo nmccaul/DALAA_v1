@@ -41,6 +41,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-15",
     changes: [
+      "Edit on an activity's ⋮ menu opens a small window like Canvas's: change its name, due date and points. New points rescale the rubric to whole points, shown before you save, and an activity in Canvas changes there too.",
       "The green check on each activity is now a switch: click it to publish or unpublish, in DALAA and on its Canvas assignment together. A dashed circle means it isn't finished yet. Unpublishing one that students have started asks first.",
       "With Canvas connected, Activities uses your course's Canvas assignment groups, in Canvas's order with their weights, and shows each activity's module.",
       "Activities is one list, like Canvas Assignments: what's in Canvas on top, then \"Not in Canvas yet\". Each row shows its due date and points, a green check when students can see it, and a ⋮ menu with Edit, Open results, Assign, Copy and Delete. To copy one from another course, use + Activity.",

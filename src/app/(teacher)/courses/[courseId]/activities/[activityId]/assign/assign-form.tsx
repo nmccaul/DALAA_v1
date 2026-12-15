@@ -1,42 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useSyncExternalStore } from "react";
-import { localInputValue } from "@/components/time";
+import { useActionState } from "react";
+import { DateTimeField } from "@/components/date-time-field";
 import { Button, inputStyles } from "@/components/ui";
 import { assignAction, type AssignState } from "./actions";
-
-const noChange = () => () => {};
-
-/**
- * A date and time in the teacher's own zone, sent as an ISO string so the
- * server never guesses the zone. The visible field fills in after hydration
- * (the server can't know the zone).
- */
-function DateTimeField({ name, label, hint, initial }: { name: string; label: string; hint: string; initial: string | null }) {
-  const inBrowser = useSyncExternalStore(noChange, () => true, () => false);
-  const [iso, setIso] = useState(initial ?? "");
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={name} className="font-medium">
-        {label}
-      </label>
-      <input
-        key={String(inBrowser)}
-        id={name}
-        type="datetime-local"
-        defaultValue={inBrowser && initial ? localInputValue(new Date(initial)) : ""}
-        onChange={(e) => setIso(e.target.value ? new Date(e.target.value).toISOString() : "")}
-        aria-describedby={`${name}-hint`}
-        className={`${inputStyles} max-w-xs`}
-      />
-      <input type="hidden" name={name} value={iso} />
-      <p id={`${name}-hint`} className="text-sm text-muted">
-        {hint}
-      </p>
-    </div>
-  );
-}
 
 /**
  * The Assign form, or with `dueOnly` the due-date edit of something already

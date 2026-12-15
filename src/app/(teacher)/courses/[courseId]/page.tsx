@@ -17,9 +17,10 @@ import { keepFrom } from "@/courses/origin";
 import { COURSE_MENU_LABEL } from "@/lti/config";
 import { db } from "@/db/client";
 import { activityAnchor, activityListPath, editActivityPath, NOT_IN_CANVAS_ANCHOR, teacherActivityPath } from "@/tools/catalog";
-import { describeActivity, whatsMissing } from "@/tools/screens";
+import { describeActivity, screensFor, whatsMissing } from "@/tools/screens";
 import { copyActivityAction } from "./actions";
 import { DeleteActivity } from "./delete-activity";
+import { EditActivity } from "./edit-activity";
 import { DraftReminder } from "./draft-reminder";
 import { PublishToggle } from "./publish-toggle";
 import { activitiesView } from "./view";
@@ -241,9 +242,16 @@ function CourseRow({
         started={a.started}
       />
       <RowMenu label={`Actions for ${a.title}`}>
-        <Link href={editActivityPath(courseId, a)} className={rowMenuItem}>
-          Edit
-        </Link>
+        <EditActivity
+          activityId={a.id}
+          courseId={courseId}
+          title={a.title}
+          dueAt={a.dueAt?.toISOString() ?? null}
+          points={a.points}
+          parts={screensFor(a.tool)?.quickEdit?.parts(a.settings) ?? null}
+          linkedByHand={!a.canvasAssignmentId && a.ltiResourceLinkId !== null}
+          moreHref={editActivityPath(courseId, a)}
+        />
         {published && (
           <Link href={`${base}/results?assignment=${a.id}`} className={rowMenuItem}>
             Open results

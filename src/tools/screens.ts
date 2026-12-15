@@ -19,6 +19,7 @@ import type { ActivityKind, KindGuide } from "./kind";
 import { studyChatConversation } from "./study-chat/conversation";
 import { STUDY_CHAT, unfinished } from "./study-chat/create";
 import { StudyChatCreate } from "./study-chat/create-screen";
+import { criteriaPoints, withTitleAndPoints } from "./study-chat/quick-edit";
 import { studyChatKind, studyChatKinds } from "./study-chat/kind";
 import { defaultsFromForm } from "./study-chat/defaults";
 import { StudyChatDefaultsFields } from "./study-chat/defaults-form";
@@ -61,6 +62,15 @@ type ToolScreens = {
   transcript?: (props: TranscriptProps) => ReactNode | Promise<ReactNode>;
   /** The attempt as text, for the class-prep brief. */
   conversation?: (db: Db, attemptId: string) => Promise<ConversationText>;
+  /**
+   * The Edit Activity popup's name and points (D-061): `parts` are the
+   * numbers its points add up from (rubric criteria), and `apply` gives the
+   * settings a new title and parts. Without it the popup edits the due date only.
+   */
+  quickEdit?: {
+    parts: (settings: Record<string, unknown>) => number[];
+    apply: (settings: Record<string, unknown>, change: { title: string; parts: number[] }) => Record<string, unknown>;
+  };
   /** What's still missing before students can take it, in plain sentences; empty when its settings are complete. */
   unfinished?: (settings: unknown) => string[];
   /** The kind of activity its settings make it, for lists; NULL when it has none yet. */
@@ -87,6 +97,7 @@ const SCREENS: Readonly<Record<string, ToolScreens>> = {
     transcript: StudyChatTranscript,
     conversation: studyChatConversation,
     unfinished,
+    quickEdit: { parts: criteriaPoints, apply: withTitleAndPoints },
     kind: studyChatKind,
     kinds: studyChatKinds,
     defaults: { Fields: StudyChatDefaultsFields, fromForm: defaultsFromForm },
