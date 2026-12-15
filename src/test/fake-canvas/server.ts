@@ -14,9 +14,11 @@
 import { canvasClient, type CanvasAssignment, type CanvasClient } from "@/canvas/client";
 import {
   PRACTICE_ASSIGNMENT_GROUPS,
+  PRACTICE_ASSIGNMENTS,
   PRACTICE_COURSES,
   PRACTICE_ENROLLMENTS,
   PRACTICE_FILES,
+  PRACTICE_MODULES,
   PRACTICE_PAGES,
   PRACTICE_SECTIONS,
   PRACTICE_TEACHER,
@@ -31,8 +33,11 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 const canvasError = (status: number, message: string, headers: Record<string, string> = {}) =>
   json({ errors: [{ message }] }, status, headers);
 
-/** Assignments made through practice Canvas, keyed by course id. In memory only. */
-const assignments = new Map<number, CanvasAssignment[]>();
+/** Assignments made through practice Canvas, keyed by course id, after those already there. In memory only. */
+const assignments = new Map<number, CanvasAssignment[]>([...PRACTICE_ASSIGNMENTS].map(([id, list]) => [id, [...list]]));
+
+/** Canvas lists a module's items inline only up to a limit; past it, `items` is left out. */
+const INLINE_MODULE_ITEMS = 3;
 let nextAssignmentId = 30_000;
 
 export async function practiceCanvas(request: Request): Promise<Response> {
@@ -60,8 +65,29 @@ export async function practiceCanvas(request: Request): Promise<Response> {
   if (request.method !== "GET") return canvasError(405, "Practice Canvas only writes assignments.");
 
   if ((match = path.match(/^\/api\/v1\/courses\/(\d+)\/assignment_groups$/))) {
-    const groups = PRACTICE_ASSIGNMENT_GROUPS.get(Number(match[1]));
-    return groups ? paginate(url, groups) : notFound();
+    const courseId = Number(match[1]);
+    const groups = PRACTICE_ASSIGNMENT_GROUPS.get(courseId);
+    if (!groups) return notFound();
+    if (!url.searchParams.getAll("include[]").includes("assignments")) return paginate(url, groups);
+    const list = assignments.get(courseId) ?? [];
+    return paginate(url, groups.map((g) => ({ ...g, assignments: list.filter((a) => a.assignment_group_id === g.id) })));
+  }
+  if ((match = path.match(/^\/api\/v1\/courses\/(\d+)$/))) {
+    const course = PRACTICE_COURSES.find((c) => c.id === Number(match![1]));
+    return course ? json(course) : notFound();
+  }
+  if ((match = path.match(/^\/api\/v1\/courses\/(\d+)\/modules$/))) {
+    const courseId = Number(match[1]);
+    if (!PRACTICE_COURSES.some((c) => c.id === courseId)) return notFound();
+    const withItems = url.searchParams.getAll("include[]").includes("items");
+    const modules = (PRACTICE_MODULES.get(courseId) ?? []).map(({ items, ...m }) =>
+      withItems && items && items.length <= INLINE_MODULE_ITEMS ? { ...m, items } : m,
+    );
+    return paginate(url, modules);
+  }
+  if ((match = path.match(/^\/api\/v1\/courses\/(\d+)\/modules\/(\d+)\/items$/))) {
+    const found = (PRACTICE_MODULES.get(Number(match[1])) ?? []).find((m) => m.id === Number(match![2]));
+    return found ? paginate(url, found.items ?? []) : notFound();
   }
   if (path === "/api/v1/users/self") return json(PRACTICE_TEACHER);
   if (path === "/api/v1/courses") return paginate(url, PRACTICE_COURSES);

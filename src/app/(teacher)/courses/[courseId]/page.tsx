@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { assignToCanvasOn } from "@/activities/assign";
+import { courseCanvasLayout, groupActivities, LAYOUT_PROBLEM, type ListGroup } from "@/activities/canvas-layout";
 import { REMINDER_COOKIE, showsReminder } from "@/activities/draft-reminder";
 import { listCourseActivities, listOtherCourseActivities, type ActivityRow, type OtherCourseActivity } from "@/activities/queries";
 import { loginIdLabel } from "@/auth/login-id";
@@ -95,12 +96,11 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
     );
   }
 
-  const inCanvas = activities.filter((a) => a.assigned);
-  const notInCanvas = activities.filter((a) => !a.assigned);
+  const canvas = await courseCanvasLayout(db(), actor, course.id);
+  const groups = groupActivities(activities, "layout" in canvas ? canvas.layout : null);
   // Unfinished drafts, so a teacher who stepped away finds them again (feedback 391261a8, b0f7f57b).
-  const drafts = notInCanvas.filter((a) => a.status === "draft").map((a) => a.id);
-  const remind = showsReminder(inCanvas.length > 0, drafts, (await cookies()).get(REMINDER_COOKIE)?.value);
-  const row = (a: ActivityRow) => <CourseRow key={a.id} activity={a} courseId={course.id} assignOn={assignOn} />;
+  const drafts = activities.filter((a) => !a.assigned && a.status === "draft").map((a) => a.id);
+  const remind = showsReminder(activities.some((a) => a.assigned), drafts, (await cookies()).get(REMINDER_COOKIE)?.value);
 
   return (
     <ListSearch className="flex flex-col gap-4">
@@ -123,72 +123,93 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
         </p>
       )}
 
-      <ActivityGroup
-        title="In Canvas"
-        rows={inCanvas}
-        empty={
-          assignOn
-            ? "Nothing is in Canvas yet. Assign adds an activity to Canvas Assignments, where students open it and where its grade goes."
-            : `Nothing is in Canvas yet. To add one, in Canvas go to Assignments → + Assignment → Submission type: External Tool → Find → ${COURSE_MENU_LABEL}, and pick it. It moves here after the first time someone opens it from there.`
-        }
-        row={row}
-      />
-      <ActivityGroup
-        id={NOT_IN_CANVAS_ANCHOR}
-        title="Not in Canvas yet"
-        rows={notInCanvas}
-        empty="Everything in this course is in Canvas. Use + Activity to make another."
-        row={row}
-      />
+      {"problem" in canvas &&
+        (canvas.problem === "not-connected" ? (
+          <p className="text-sm text-muted">
+            <Link href={`/canvas/connect?next=${encodeURIComponent(base)}`} className="text-accent-text hover:underline">
+              Connect Canvas
+            </Link>{" "}
+            to group this list like Canvas Assignments, with each activity&apos;s module.
+          </p>
+        ) : (
+          <p className="text-sm text-muted">{LAYOUT_PROBLEM[canvas.problem]}</p>
+        ))}
+
+      {groups.map((g) => (
+        <ActivityGroup key={g.key} group={g} empty={emptyText(g.key, assignOn)}>
+          {(a, module) => <CourseRow activity={a} module={module} courseId={course.id} assignOn={assignOn} />}
+        </ActivityGroup>
+      ))}
       <NoMatches texts={activities.map((a) => a.title)} noun="activities" />
     </ListSearch>
   );
 }
 
+/** What an empty group says. A Canvas group with no activities says nothing; Canvas lists its other assignments. */
+function emptyText(key: string, assignOn: boolean): string | null {
+  if (key === NOT_IN_CANVAS_ANCHOR) return "Everything in this course is in Canvas. Use + Activity to make another.";
+  if (key !== "in-canvas") return null;
+  return assignOn
+    ? "Nothing is in Canvas yet. Assign adds an activity to Canvas Assignments, where students open it and where its grade goes."
+    : `Nothing is in Canvas yet. To add one, in Canvas go to Assignments → + Assignment → Submission type: External Tool → Find → ${COURSE_MENU_LABEL}, and pick it. It moves here after the first time someone opens it from there.`;
+}
+
 /**
- * One group of the list, like a Canvas assignment group (D-061): a heading
- * with its count, then its rows. While searching it hides when none of its
- * rows match.
+ * One group of the list, like a Canvas assignment group (D-061): its name,
+ * its share of the grade when Canvas weights groups, and how many activities
+ * it holds, then its rows. While searching it hides when none of its rows match.
  */
 function ActivityGroup({
-  id,
-  title,
-  rows,
+  group: g,
   empty,
-  row,
+  children,
 }: {
-  id?: string;
-  title: string;
-  rows: readonly ActivityRow[];
-  empty: string;
-  row: (a: ActivityRow) => ReactNode;
+  group: ListGroup<ActivityRow>;
+  empty: string | null;
+  children: (a: ActivityRow, module: string | null) => ReactNode;
 }) {
+  const count = `${g.rows.length} ${g.rows.length === 1 ? "activity" : "activities"}`;
   const section = (
-    <section id={id} aria-label={title} className="scroll-mt-4 border border-border">
-      <h2 className="flex items-baseline gap-2 border-b border-border bg-subtle px-4 py-2.5 text-base font-bold">
-        {title} <span className="text-sm font-normal text-muted">{rows.length}</span>
+    <section id={g.key} aria-label={g.title} className="scroll-mt-4 border border-border">
+      <h2 className="flex flex-wrap items-baseline gap-x-2 border-b border-border bg-subtle px-4 py-2.5 text-base font-bold">
+        {g.title}
+        <span className="text-sm font-normal text-muted">
+          {g.weight !== null && `${pointsFormat.format(g.weight)}% of total · `}
+          {count}
+        </span>
       </h2>
-      {rows.length === 0 ? (
-        <p className="px-4 py-6 text-muted">{empty}</p>
+      {g.rows.length === 0 ? (
+        empty && <p className="px-4 py-6 text-muted">{empty}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border">
-          {rows.map((a) => (
+          {g.rows.map(({ activity: a, module }) => (
             <SearchItem key={a.id} text={a.title}>
-              {row(a)}
+              {children(a, module)}
             </SearchItem>
           ))}
         </ul>
       )}
     </section>
   );
-  return rows.length === 0 ? section : <SearchGroup texts={rows.map((a) => a.title)}>{section}</SearchGroup>;
+  return g.rows.length === 0 ? section : <SearchGroup texts={g.rows.map((r) => r.activity.title)}>{section}</SearchGroup>;
 }
 
 /**
- * A Canvas-style row (D-061): the kind's icon, the title, what it is with its
- * due date and points, then whether students can see it and a ⋮ menu.
+ * A Canvas-style row (D-061): the kind's icon, the title, its Canvas module,
+ * what it is with its due date and points, then whether students can see it
+ * and a ⋮ menu.
  */
-function CourseRow({ activity: a, courseId, assignOn }: { activity: ActivityRow; courseId: string; assignOn: boolean }) {
+function CourseRow({
+  activity: a,
+  module,
+  courseId,
+  assignOn,
+}: {
+  activity: ActivityRow;
+  module: string | null;
+  courseId: string;
+  assignOn: boolean;
+}) {
   const { label, icon: Icon } = describeActivity(a);
   const base = `/courses/${courseId}`;
   const published = a.status === "published";
@@ -204,6 +225,7 @@ function CourseRow({ activity: a, courseId, assignOn }: { activity: ActivityRow;
           {a.title}
         </Link>
         <span className="mt-0.5 text-[13px] text-muted">
+          {module && <span className="font-bold">{module} · </span>}
           {label}
           {" · "}
           {a.dueAt ? <>Due <LocalTime value={a.dueAt} /></> : "No due date"}

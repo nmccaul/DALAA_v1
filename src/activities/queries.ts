@@ -27,6 +27,8 @@ export type ActivityRow = {
   assigned: boolean;
   /** The Canvas assignment DALAA made for it (Assign), if any. */
   canvasAssignmentId: string | null;
+  /** The Canvas link it was first opened from, if added from Canvas. */
+  ltiResourceLinkId: string | null;
   updatedAt: Date;
   /** The tool's own settings, unread here. */
   settings: Record<string, unknown>;
@@ -48,7 +50,8 @@ export async function listCourseActivities(db: Db, actor: Actor, courseId: strin
             (select count(*)::int from attempts t join results r on r.attempt_id = t.id
               where t.activity_id = a.id and r.status = 'graded') as graded,
             ${ASSIGNED_SQL} as assigned,
-            a.canvas_assignment_id as "canvasAssignmentId", a.updated_at as "updatedAt", a.settings
+            a.canvas_assignment_id as "canvasAssignmentId", a.lti_resource_link_id as "ltiResourceLinkId",
+            a.updated_at as "updatedAt", a.settings
        from activities a
        join courses c on c.id = a.course_id
       where ${where.text}

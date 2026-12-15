@@ -8,7 +8,17 @@
  */
 
 import { strToU8, zipSync } from "fflate";
-import type { CanvasAssignmentGroup, CanvasCourse, CanvasEnrollment, CanvasFile, CanvasPageWithBody, CanvasSection, CanvasUser } from "@/canvas/client";
+import type {
+  CanvasAssignment,
+  CanvasAssignmentGroup,
+  CanvasCourse,
+  CanvasEnrollment,
+  CanvasFile,
+  CanvasModule,
+  CanvasPageWithBody,
+  CanvasSection,
+  CanvasUser,
+} from "@/canvas/client";
 
 export const PRACTICE_TEACHER: CanvasUser = { id: 9001, name: "Practice Professor" };
 
@@ -95,7 +105,7 @@ function activeStudents(courseId: number): number {
 
 export const PRACTICE_COURSES: CanvasCourse[] = [
   { id: 1101, name: "Business Strategy", course_code: "BUS M 361", term: WINTER, total_students: activeStudents(1101) },
-  { id: 1102, name: "Strategy Capstone", course_code: "BUS M 499", term: WINTER, total_students: activeStudents(1102) },
+  { id: 1102, name: "Strategy Capstone", course_code: "BUS M 499", term: WINTER, total_students: activeStudents(1102), apply_assignment_group_weights: true },
   { id: 1103, name: "Marketing Principles", course_code: "MKTG 201", term: FALL, total_students: activeStudents(1103) },
 ];
 
@@ -104,11 +114,81 @@ export const PRACTICE_ASSIGNMENT_GROUPS = new Map<number, CanvasAssignmentGroup[
   PRACTICE_COURSES.map((c, i) => [
     c.id,
     [
-      { id: 12_000 + i * 10 + 1, name: "Assignments", position: 1 },
-      { id: 12_000 + i * 10 + 2, name: "Case discussions", position: 2 },
+      { id: 12_000 + i * 10 + 1, name: "Assignments", position: 1, group_weight: 60 },
+      { id: 12_000 + i * 10 + 2, name: "Case discussions", position: 2, group_weight: 40 },
     ],
   ]),
 );
+
+/** The DALAA activity the Strategy Capstone's "Week 1 chat" launches, by its launch URL (D-061 matching). */
+export const PRACTICE_LINKED_ACTIVITY_ID = "00000000-0000-4000-8000-000000000101";
+
+/** The resource link Canvas launches "Case: Harbor Bikes" with, an activity added from Canvas. */
+export const PRACTICE_RESOURCE_LINK_ID = "practice-resource-link-2";
+
+const assignment = (a: Partial<CanvasAssignment> & Pick<CanvasAssignment, "id" | "name" | "assignment_group_id">): CanvasAssignment => ({
+  points_possible: 10,
+  due_at: null,
+  lock_at: null,
+  published: true,
+  submission_types: ["external_tool"],
+  html_url: `/practice-canvas/courses/1102/assignments/${a.id}`,
+  external_tool_tag_attributes: null,
+  ...a,
+});
+
+/** Assignments already in Canvas, keyed by course id: one DALAA activity by URL, one by resource link, one that isn't DALAA's. */
+export const PRACTICE_ASSIGNMENTS = new Map<number, CanvasAssignment[]>([
+  [
+    1102,
+    [
+      assignment({
+        id: 31_001,
+        name: "Week 1 chat",
+        assignment_group_id: 12_011,
+        external_tool_tag_attributes: { url: `https://dalaa.example/api/lti/launch?activity_id=${PRACTICE_LINKED_ACTIVITY_ID}`, new_tab: false },
+      }),
+      assignment({ id: 31_003, name: "Reading quiz", assignment_group_id: 12_011, submission_types: ["online_quiz"] }),
+      assignment({
+        id: 31_002,
+        name: "Case: Harbor Bikes",
+        assignment_group_id: 12_012,
+        external_tool_tag_attributes: { url: "https://dalaa.example/api/lti/launch", new_tab: false, resource_link_id: PRACTICE_RESOURCE_LINK_ID },
+      }),
+    ],
+  ],
+]);
+
+/** Modules, keyed by course id. "Cases" has more items than Canvas includes inline, so they're read on their own. */
+export const PRACTICE_MODULES = new Map<number, CanvasModule[]>([
+  [
+    1102,
+    [
+      {
+        id: 41_001,
+        name: "Week 1: Strategy basics",
+        position: 1,
+        items_count: 2,
+        items: [
+          { id: 51_001, title: "Welcome", type: "Page" },
+          { id: 51_002, title: "Week 1 chat", type: "Assignment", content_id: 31_001 },
+        ],
+      },
+      {
+        id: 41_002,
+        name: "Cases",
+        position: 2,
+        items_count: 4,
+        items: [
+          { id: 51_003, title: "How cases work", type: "Page" },
+          { id: 51_004, title: "Harbor Bikes reading", type: "File", content_id: 8_001 },
+          { id: 51_005, title: "Case: Harbor Bikes", type: "Assignment", content_id: 31_002 },
+          { id: 51_006, title: "Cases wrap-up", type: "SubHeader" },
+        ],
+      },
+    ],
+  ],
+]);
 
 /** Course pages, keyed by Canvas course id. A made-up case, written as Canvas stores it (HTML). */
 export const PRACTICE_PAGES = new Map<number, CanvasPageWithBody[]>([
