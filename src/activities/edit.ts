@@ -48,11 +48,9 @@ export async function editActivity(
       if (!next) return { ok: false, reason: `Points must be a whole number, at least ${parts.length}: each rubric criterion needs 1.` };
       scaled = next;
     }
-    try {
-      settings = hook.apply(activity.settings, { title, parts: scaled });
-    } catch {
-      return { ok: false, reason: "Open More options to finish its settings first." };
-    }
+    const applied = hook.apply(activity.settings, { title, parts: scaled });
+    if ("reason" in applied) return { ok: false, reason: applied.reason };
+    settings = applied.settings;
     points = parts.length > 0 ? scaled.reduce((s, p) => s + p, 0) : activity.points;
   } else if (title !== activity.title || (request.points !== null && request.points !== activity.points)) {
     return { ok: false, reason: "Change its name and points under More options." };

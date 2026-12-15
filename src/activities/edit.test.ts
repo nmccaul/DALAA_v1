@@ -68,6 +68,15 @@ describe("editActivity", () => {
     expect((await stored(id)).due_at).toBeNull();
   });
 
+  it("refuses points that would push a criterion past the rubric's limit, saving nothing", async () => {
+    const id = await activity();
+    // 4 + 6 scaled to 5000 is 2000 + 3000: past the 1000 a criterion can be worth.
+    const refused = await editActivity(db, prof, null, id, { title: "Harbor Bikes", dueAt: null, points: 5000 });
+    expect(refused.ok).toBe(false);
+    expect(refused.ok ? "" : refused.reason).toMatch(/^Those points don't fit its rubric: /);
+    expect([(await stored(id)).points, await criteria(id)]).toEqual([10, [4, 6]]);
+  });
+
   it("refuses points below one per criterion, points with no criteria, and a blank or long name", async () => {
     const id = await activity();
     expect(await editActivity(db, prof, null, id, { title: "X", dueAt: null, points: 1 })).toEqual({
