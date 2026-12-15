@@ -16,6 +16,7 @@ import { canvasIdOf, taughtCourse } from "@/courses/class-list";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { ltiUrls } from "@/lti/config";
+import { notReadyReason } from "./publish";
 import { getTaughtActivity } from "./store";
 
 export type AssignRequest = {
@@ -82,6 +83,9 @@ export async function assignActivity(
   }
 
   if (activity.points === null) return refuse("refused", "Give it points before you publish it.");
+  // "Students can see it now" publishes in DALAA too (D-061), so it asks what the publish switch asks.
+  const notReady = request.publish && activity.status !== "published" ? notReadyReason(activity) : null;
+  if (notReady) return refuse("refused", notReady);
 
   const canvasCourseId = canvasIdOf(course.canvas_course_id);
   return db.transaction(async (tx) => {
