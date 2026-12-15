@@ -3,11 +3,12 @@
  * A list offers sections of choices (Kind, Status, Tags…); each row says which
  * values it has in each section. Within a section, ticked choices combine
  * with OR; across sections, with AND. A section with nothing ticked filters
- * nothing. The choices live in the page's address (`?status=draft,ready`),
- * so a filtered list can be reloaded and shared.
+ * nothing. A choice can be `hidden` (Archived, Trash): a row with it shows
+ * only while it's ticked. The choices live in the page's address
+ * (`?status=draft,ready`), so a filtered list can be reloaded and shared.
  */
 
-export type FilterSection = { key: string; title: string; options: { value: string; label: string }[] };
+export type FilterSection = { key: string; title: string; options: { value: string; label: string; hidden?: boolean }[] };
 
 /** What's ticked: section key → values. */
 export type Chosen = Readonly<Record<string, readonly string[]>>;
@@ -15,9 +16,16 @@ export type Chosen = Readonly<Record<string, readonly string[]>>;
 /** What a row has: section key → its values there. */
 export type Facets = Readonly<Record<string, readonly string[]>>;
 
-/** Whether a row passes: in every section with something ticked, it has at least one ticked value. */
-export function matchesFilter(chosen: Chosen, facets: Facets | undefined): boolean {
-  return Object.entries(chosen).every(([key, values]) => values.length === 0 || values.some((v) => facets?.[key]?.includes(v)));
+/**
+ * Whether a row passes: in every section with something ticked, it has at
+ * least one ticked value, and every hidden value it has is ticked.
+ */
+export function matchesFilter(sections: readonly FilterSection[], chosen: Chosen, facets: Facets | undefined): boolean {
+  const ticked = (key: string, value: string) => chosen[key]?.includes(value) ?? false;
+  return (
+    Object.entries(chosen).every(([key, values]) => values.length === 0 || values.some((v) => facets?.[key]?.includes(v))) &&
+    sections.every((s) => s.options.every((o) => !o.hidden || !facets?.[s.key]?.includes(o.value) || ticked(s.key, o.value)))
+  );
 }
 
 /** How many choices are ticked. */

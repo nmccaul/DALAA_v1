@@ -11,22 +11,36 @@ describe("list filter", () => {
   const readyUntagged = { status: ["ready"], tag: [] };
 
   it("passes everything with nothing ticked, or a section ticked empty", () => {
-    expect(matchesFilter({}, draftExam)).toBe(true);
-    expect(matchesFilter({ status: [] }, readyUntagged)).toBe(true);
+    expect(matchesFilter(sections, {}, draftExam)).toBe(true);
+    expect(matchesFilter(sections, { status: [] }, readyUntagged)).toBe(true);
   });
 
   it("combines choices within a section with OR", () => {
     const chosen = { status: ["draft", "ready"] };
-    expect(matchesFilter(chosen, draftExam)).toBe(true);
-    expect(matchesFilter(chosen, readyUntagged)).toBe(true);
-    expect(matchesFilter({ tag: ["t1", "t2"] }, readyUntagged)).toBe(false);
+    expect(matchesFilter(sections, chosen, draftExam)).toBe(true);
+    expect(matchesFilter(sections, chosen, readyUntagged)).toBe(true);
+    expect(matchesFilter(sections, { tag: ["t1", "t2"] }, readyUntagged)).toBe(false);
   });
 
   it("combines sections with AND", () => {
-    expect(matchesFilter({ status: ["draft"], tag: ["t1"] }, draftExam)).toBe(true);
-    expect(matchesFilter({ status: ["ready"], tag: ["t1"] }, draftExam)).toBe(false);
-    expect(matchesFilter({ status: ["draft"], tag: ["t2"] }, draftExam)).toBe(false);
-    expect(matchesFilter({ status: ["draft"] }, undefined)).toBe(false);
+    expect(matchesFilter(sections, { status: ["draft"], tag: ["t1"] }, draftExam)).toBe(true);
+    expect(matchesFilter(sections, { status: ["ready"], tag: ["t1"] }, draftExam)).toBe(false);
+    expect(matchesFilter(sections, { status: ["draft"], tag: ["t2"] }, draftExam)).toBe(false);
+    expect(matchesFilter(sections, { status: ["draft"] }, undefined)).toBe(false);
+  });
+
+  it("hides a row with a hidden value (Trash) until that value is ticked", () => {
+    const withTrash: FilterSection[] = [
+      { ...sections[0], options: [...sections[0].options, { value: "trash", label: "Trash", hidden: true }] },
+      sections[1],
+    ];
+    const trashedExam = { status: ["trash"], tag: ["t1"] };
+    expect(matchesFilter(withTrash, {}, trashedExam)).toBe(false);
+    expect(matchesFilter(withTrash, { tag: ["t1"] }, trashedExam)).toBe(false);
+    expect(matchesFilter(withTrash, { status: ["trash"] }, trashedExam)).toBe(true);
+    expect(matchesFilter(withTrash, { status: ["trash", "draft"] }, draftExam)).toBe(true);
+    expect(matchesFilter(withTrash, { status: ["trash"], tag: ["t2"] }, trashedExam)).toBe(false);
+    expect(matchesFilter(withTrash, {}, draftExam)).toBe(true);
   });
 
   it("reads the address, keeping only what the list offers, and writes it back leaving other parameters", () => {

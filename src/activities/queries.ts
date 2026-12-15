@@ -6,7 +6,7 @@
 
 import { and, coursesTakenBy, coursesTaughtBy, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
-import { ASSIGNED_SQL } from "./store";
+import { ASSIGNED_SQL, OPEN_TO_STUDENTS_SQL } from "./store";
 
 export type ActivityRow = {
   id: string;
@@ -31,6 +31,10 @@ export type ActivityRow = {
   ltiResourceLinkId: string | null;
   /** The Canvas assignment group it was put in before it was assigned (D-061); null once assigned or never moved. */
   canvasGroupId: string | null;
+  /** Archived: hidden from the list until the teacher filters for it (D-061). */
+  archivedAt: Date | null;
+  /** In Trash since then: students can't open it, and it's deleted 30 days later. */
+  trashedAt: Date | null;
   updatedAt: Date;
   /** The tool's own settings, unread here. */
   settings: Record<string, unknown>;
@@ -53,7 +57,7 @@ export async function listCourseActivities(db: Db, actor: Actor, courseId: strin
               where t.activity_id = a.id and r.status = 'graded') as graded,
             ${ASSIGNED_SQL} as assigned,
             a.canvas_assignment_id as "canvasAssignmentId", a.lti_resource_link_id as "ltiResourceLinkId",
-            a.canvas_group_id as "canvasGroupId", a.updated_at as "updatedAt", a.settings
+            a.canvas_group_id as "canvasGroupId", a.archived_at as "archivedAt", a.trashed_at as "trashedAt", a.updated_at as "updatedAt", a.settings
        from activities a
        join courses c on c.id = a.course_id
       where ${where.text}
@@ -122,11 +126,11 @@ export type StudentAssignment = {
 
 /**
  * The student home list: published assignments in the courses the actor is
- * taking, with their own progress. Drafts are never listed. Soonest due
+ * taking, with their own progress. Drafts and what's in Trash are never listed. Soonest due
  * first, then those with no due date, newest first.
  */
 export async function listStudentAssignments(db: Db, actor: Actor): Promise<StudentAssignment[]> {
-  const where = and({ text: "a.status = 'published'", values: [] }, coursesTakenBy(actor, "c"));
+  const where = and({ text: OPEN_TO_STUDENTS_SQL, values: [] }, coursesTakenBy(actor, "c"));
   return db.query<StudentAssignment>(
     `select a.id, a.course_id as "courseId", a.tool, a.title, a.points::float8 as points, a.due_at as "dueAt",
             case when r.status = 'graded' then 'graded'

@@ -135,6 +135,8 @@ export async function restoreActivity(db: Db, actor: Actor, deletedId: string): 
       }
       throw error;
     }
+    // One deleted because it sat in Trash comes back out of it, or the next emptying would delete it again.
+    await tx.query("update activities set trashed_at = null where id = $1", [row.activity_id]);
     await tx.query("update deleted_activities set restored_at = now(), restored_by = $2 where id = $1", [deletedId, actor.userId]);
     return { courseId: row.course_id, activityId: row.activity_id };
   });

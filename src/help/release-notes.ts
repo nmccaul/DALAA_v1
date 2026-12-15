@@ -41,6 +41,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-15",
     changes: [
+      "Move to trash and Archive on an activity's ⋮ menu replace Delete. Students can't open an activity in Trash; restore it within 30 days, after which it's deleted. Archive only takes it off your list. Find either under Filters › Status, where Restore and Unarchive bring it back.",
       "Filters on Activities, next to Search: tick a kind, a status, in Canvas or not, or your tags. Choices in one section show any of them; choices in different sections must all match. What you ticked shows as chips under the search box and stays when you reload the page.",
       "Tag your activities: Tags… on an activity's ⋮ menu. Your tags are yours in all your courses, and show on each row. To let others who teach a course see and use them there, turn on \"Share my tags\" on that course's Setup tab.",
       "Drag an activity by its handle to reorder it or move it to another group, and the order changes in Canvas too. With the keyboard, the up and down arrows move it within its group. Something already in Canvas can't be dragged to \"Not in Canvas yet\"; the list says why while you hold it there.",

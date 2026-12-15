@@ -19,7 +19,7 @@ export function FilterPopover() {
   const { query, chosen, choose, filter } = useListSearch();
   if (!filter) return null;
   const count = chosenCount(chosen);
-  const showing = filter.rows.filter((r) => matchesSearch(query, r.text) && matchesFilter(chosen, r.facets)).length;
+  const showing = filter.rows.filter((r) => matchesSearch(query, r.text) && matchesFilter(filter.sections, chosen, r.facets)).length;
   const sections = filter.sections.filter((s) => s.options.length > 0);
 
   return (

@@ -7,6 +7,7 @@ import { courseCanvasLayout, groupActivities, LAYOUT_PROBLEM, type ListGroup } f
 import { REMINDER_COOKIE, showsReminder } from "@/activities/draft-reminder";
 import { STAYS_IN_CANVAS } from "@/activities/move";
 import { courseTagging, type Tag } from "@/activities/tags";
+import { emptyTrash, TRASH_DAYS } from "@/activities/trash";
 import { listCourseActivities, listOtherCourseActivities, type ActivityRow, type OtherCourseActivity } from "@/activities/queries";
 import { loginIdLabel } from "@/auth/login-id";
 import { ActivityMenu } from "@/components/activity-menu";
@@ -23,17 +24,20 @@ import { COURSE_MENU_LABEL } from "@/lti/config";
 import { db } from "@/db/client";
 import { activityAnchor, activityListPath, editActivityPath, NOT_IN_CANVAS_ANCHOR, teacherActivityPath } from "@/tools/catalog";
 import { describeActivity, screensFor, whatsMissing } from "@/tools/screens";
-import { copyActivityAction } from "./actions";
-import { DeleteActivity } from "./delete-activity";
+import { archiveActivityAction, copyActivityAction, restoreActivityAction } from "./actions";
 import { DragHandle, DropGroup, MoveStatus } from "./drag-list";
 import { EditActivity } from "./edit-activity";
 import { AssignNow, MoveActivity } from "./move-activity";
 import { DraftReminder } from "./draft-reminder";
 import { PublishToggle } from "./publish-toggle";
 import { TagActivity } from "./tag-activity";
+import { GoneNotice, TrashActivity } from "./trash-activity";
 import { activitiesView } from "./view";
 
 const pointsFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** Archived or in Trash: hidden from the list until the teacher filters for it (D-061). */
+const gone = (a: ActivityRow) => a.archivedAt !== null || a.trashedAt !== null;
 
 const points = (p: number | null) => (p === null ? "" : ` · ${pointsFormat.format(p)} ${p === 1 ? "pt" : "pts"}`);
 
@@ -45,6 +49,8 @@ const points = (p: number | null) => (p === null ? "" : ` · ${pointsFormat.form
 export default async function CourseAssignmentsPage({ params, searchParams }: PageProps<"/courses/[courseId]">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
+  // What has been in Trash too long goes now; no scheduler needed (D-061).
+  await emptyTrash(db(), actor, course.id);
   const [activities, elsewhere, tagging] = await Promise.all([
     listCourseActivities(db(), actor, course.id),
     listOtherCourseActivities(db(), actor, course.id),
@@ -122,7 +128,10 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
     .flatMap((g) => g.rows.map((r) => ({ activity: r.activity, group: g.title })))
     .find((r) => r.activity.id === q.assignnow && !r.activity.assigned);
   // Unfinished drafts, so a teacher who stepped away finds them again (feedback 391261a8, b0f7f57b).
-  const drafts = activities.filter((a) => !a.assigned && a.status === "draft").map((a) => a.id);
+  const drafts = activities.filter((a) => !a.assigned && a.status === "draft" && !gone(a)).map((a) => a.id);
+  // Just trashed or archived: say where it went.
+  const goneTo = q.trashed ? "trash" : q.archived ? "archived" : null;
+  const justGone = activities.find((a) => a.id === (q.trashed ?? q.archived) && (goneTo === "trash" ? a.trashedAt : a.archivedAt));
   const remind = showsReminder(activities.some((a) => a.assigned), drafts, (await cookies()).get(REMINDER_COOKIE)?.value);
 
   return (
@@ -139,6 +148,7 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
       </div>
       <FilterChips />
       {remind && <DraftReminder draftIds={drafts} href={activityListPath(course.id)} />}
+      {justGone && goneTo && <GoneNotice activityId={justGone.id} title={justGone.title} to={goneTo} />}
       {q.deleted && (
         <p role="status" className="rounded-control bg-accent-soft px-4 py-3 text-accent-text">
           Activity deleted.
@@ -216,6 +226,8 @@ function filterSections(activities: readonly ActivityRow[], tags: readonly Tag[]
         { value: "draft", label: "Draft (not finished)" },
         { value: "ready", label: "Ready, not published" },
         { value: "published", label: "Published" },
+        { value: "archived", label: "Archived", hidden: true },
+        { value: "trash", label: "Trash", hidden: true },
       ],
     },
     {
@@ -230,9 +242,17 @@ function filterSections(activities: readonly ActivityRow[], tags: readonly Tag[]
   ];
 }
 
-/** What a row has in each filter section, from what's stored: its kind, publish state, Canvas, and tags. */
+/** What a row has in each filter section, from what's stored: its kind, status (Trash and Archived first), Canvas, and tags. */
 function facetsOf(a: ActivityRow, tagIds: readonly string[]): Facets {
-  const status = a.status === "published" ? "published" : whatsMissing(a).length === 0 ? "ready" : "draft";
+  const status = a.trashedAt
+    ? "trash"
+    : a.archivedAt
+      ? "archived"
+      : a.status === "published"
+        ? "published"
+        : whatsMissing(a).length === 0
+          ? "ready"
+          : "draft";
   return { kind: [describeActivity(a).label], status: [status], canvas: [a.assigned ? "in" : "out"], tag: tagIds };
 }
 
@@ -249,7 +269,8 @@ function emptyText(key: string, assignOn: boolean): string | null {
  * One group of the list, like a Canvas assignment group (D-061): its name,
  * its share of the grade when Canvas weights groups, and how many activities
  * it holds, then its rows. While searching or filtering it hides when none of
- * its rows match, and an empty one hides.
+ * its rows match, and an empty one hides. What's archived or in Trash
+ * isn't counted, and shows only when the filter asks for it.
  * `dropInto`: the course, when rows can be dragged into it.
  */
 function ActivityGroup({
@@ -266,7 +287,8 @@ function ActivityGroup({
   facets: Map<string, Facets>;
   children: (a: ActivityRow, module: string | null) => ReactNode;
 }) {
-  const count = `${g.rows.length} ${g.rows.length === 1 ? "activity" : "activities"}`;
+  const listed = g.rows.filter((r) => !gone(r.activity)).length;
+  const count = `${listed} ${listed === 1 ? "activity" : "activities"}`;
   const plain = (
     <section id={g.key} aria-label={g.title} className="scroll-mt-4 border border-border">
       <h2 className="flex flex-wrap items-baseline gap-x-2 border-b border-border bg-subtle px-4 py-2.5 text-base font-bold">
@@ -276,9 +298,12 @@ function ActivityGroup({
           {count}
         </span>
       </h2>
-      {g.rows.length === 0 ? (
-        empty && <p className="px-4 py-6 text-muted">{empty}</p>
-      ) : (
+      {listed === 0 && empty && (
+        <WhenUnfiltered>
+          <p className="px-4 py-6 text-muted">{empty}</p>
+        </WhenUnfiltered>
+      )}
+      {g.rows.length > 0 && (
         <ul className="flex flex-col divide-y divide-border">
           {g.rows.map(({ activity: a, module }) => (
             <SearchItem key={a.id} text={a.title} facets={facets.get(a.id)}>
@@ -302,10 +327,8 @@ function ActivityGroup({
   ) : (
     plain
   );
-  return g.rows.length === 0 ? (
-    <WhenUnfiltered>{section}</WhenUnfiltered>
-  ) : (
-    <SearchGroup texts={g.rows.map((r) => r.activity.title)} facets={g.rows.map((r) => facets.get(r.activity.id)!)}>
+  return (
+    <SearchGroup texts={g.rows.map((r) => r.activity.title)} facets={g.rows.map((r) => facets.get(r.activity.id)!)} keep={listed === 0}>
       {section}
     </SearchGroup>
   );
@@ -344,9 +367,9 @@ function CourseRow({
   const published = a.status === "published";
   const assignHref = assignOn ? `${base}/activities/${a.id}/assign` : null;
   const linkedByHand = !a.canvasAssignmentId && a.ltiResourceLinkId !== null;
-  const waiting = !a.assigned && groupId !== null;
-  // What Move to… moves can be dragged; one in Canvas found in no group can't.
-  const movable = canvasGroups.length > 0 && !linkedByHand && (a.canvasAssignmentId ? groupId !== null : !a.assigned);
+  const waiting = !a.assigned && groupId !== null && !gone(a);
+  // What Move to… moves can be dragged; one in Canvas found in no group can't, nor one in Trash.
+  const movable = canvasGroups.length > 0 && !linkedByHand && !a.trashedAt && (a.canvasAssignmentId ? groupId !== null : !a.assigned);
   const inCanvasHere = movable && Boolean(a.canvasAssignmentId);
   return (
     <li
@@ -396,6 +419,13 @@ function CourseRow({
               ))}
           </span>
         )}
+        {a.trashedAt && (
+          <span className="mt-1 text-[13px] font-bold text-danger">
+            In Trash. Students can&apos;t open it. Deleted on{" "}
+            <LocalTime value={a.trashedAt.getTime() + TRASH_DAYS * 86_400_000} style="date" />.
+          </span>
+        )}
+        {a.archivedAt && <span className="mt-1 text-[13px] font-bold text-muted">Archived</span>}
         {waiting && (
           <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px] font-bold text-danger">
             Not assigned yet. Students can&apos;t see it.
@@ -407,59 +437,90 @@ function CourseRow({
           </span>
         )}
       </div>
-      <PublishToggle
-        activityId={a.id}
-        courseId={courseId}
-        title={a.title}
-        published={published}
-        ready={whatsMissing(a).length === 0}
-        started={a.started}
-      />
-      <RowMenu label={`Actions for ${a.title}`}>
-        <EditActivity
-          activityId={a.id}
-          courseId={courseId}
-          title={a.title}
-          dueAt={a.dueAt?.toISOString() ?? null}
-          points={a.points}
-          parts={screensFor(a.tool)?.quickEdit?.parts(a.settings) ?? null}
-          linkedByHand={linkedByHand}
-          moreHref={editActivityPath(courseId, a)}
-        />
-        {movable && (
-          <MoveActivity
+      {a.trashedAt ? (
+        <>
+          <span aria-hidden className="size-9 shrink-0" />
+          {/* Its own key, so the menu closes when the row comes back out of Trash. */}
+          <RowMenu key="trash" label={`Actions for ${a.title}`}>
+            <RestoreButton activityId={a.id} from="trash" label="Restore" />
+          </RowMenu>
+        </>
+      ) : (
+        <>
+          <PublishToggle
             activityId={a.id}
             courseId={courseId}
             title={a.title}
-            groups={canvasGroups}
-            current={groupId}
-            inCanvas={a.assigned}
-            staysInCanvas={STAYS_IN_CANVAS}
+            published={published}
+            ready={whatsMissing(a).length === 0}
+            started={a.started}
           />
-        )}
-        {published && (
-          <Link href={`${base}/results?assignment=${a.id}`} className={rowMenuItem}>
-            Open results
-          </Link>
-        )}
-        {assignHref && (!a.assigned || a.canvasAssignmentId) && (
-          <Link href={assignHref} className={rowMenuItem}>
-            {a.assigned ? "Change due date" : "Assign"}
-          </Link>
-        )}
-        <TagActivity
-          activityId={a.id}
-          courseId={courseId}
-          title={a.title}
-          tags={tags}
-          on={tagged}
-          setupHref={`${setupPath(courseId)}#tags`}
-        />
-        <CopyButton activityId={a.id} courseId={courseId} label="Copy" menuItem />
-        <div className="my-1 border-t border-border" />
-        <DeleteActivity activity={a} label="Delete…" labelClassName={`${rowMenuItem} hover:text-danger`} />
-      </RowMenu>
+          <RowMenu key="listed" label={`Actions for ${a.title}`}>
+            <EditActivity
+              activityId={a.id}
+              courseId={courseId}
+              title={a.title}
+              dueAt={a.dueAt?.toISOString() ?? null}
+              points={a.points}
+              parts={screensFor(a.tool)?.quickEdit?.parts(a.settings) ?? null}
+              linkedByHand={linkedByHand}
+              moreHref={editActivityPath(courseId, a)}
+            />
+            {movable && (
+              <MoveActivity
+                activityId={a.id}
+                courseId={courseId}
+                title={a.title}
+                groups={canvasGroups}
+                current={groupId}
+                inCanvas={a.assigned}
+                staysInCanvas={STAYS_IN_CANVAS}
+              />
+            )}
+            {published && (
+              <Link href={`${base}/results?assignment=${a.id}`} className={rowMenuItem}>
+                Open results
+              </Link>
+            )}
+            {assignHref && (!a.assigned || a.canvasAssignmentId) && (
+              <Link href={assignHref} className={rowMenuItem}>
+                {a.assigned ? "Change due date" : "Assign"}
+              </Link>
+            )}
+            <TagActivity
+              activityId={a.id}
+              courseId={courseId}
+              title={a.title}
+              tags={tags}
+              on={tagged}
+              setupHref={`${setupPath(courseId)}#tags`}
+            />
+            <CopyButton activityId={a.id} courseId={courseId} label="Copy" menuItem />
+            <div className="my-1 border-t border-border" />
+            {a.archivedAt ? (
+              <RestoreButton activityId={a.id} from="archive" label="Unarchive" />
+            ) : (
+              <form action={archiveActivityAction}>
+                <input type="hidden" name="activityId" value={a.id} />
+                <button className={rowMenuItem}>Archive</button>
+              </form>
+            )}
+            <TrashActivity activityId={a.id} title={a.title} started={a.started} />
+          </RowMenu>
+        </>
+      )}
     </li>
+  );
+}
+
+/** Restore (from Trash) or Unarchive, in a row's ⋮ menu. */
+function RestoreButton({ activityId, from, label }: { activityId: string; from: "trash" | "archive"; label: string }) {
+  return (
+    <form action={restoreActivityAction}>
+      <input type="hidden" name="activityId" value={activityId} />
+      <input type="hidden" name="from" value={from} />
+      <button className={rowMenuItem}>{label}</button>
+    </form>
   );
 }
 

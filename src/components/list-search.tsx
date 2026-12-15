@@ -27,9 +27,16 @@ const Query = createContext<State>({ query: "", setQuery: () => {}, chosen: {}, 
 export function ListSearch({ className, filter, children }: { className?: string; filter?: ListFilter; children: ReactNode }) {
   const [query, setQuery] = useState("");
   const params = useSearchParams();
-  const [chosen, setChosen] = useState<Chosen>(() => (filter ? chosenFrom(params, filter.sections) : {}));
+  const read = () => (filter ? chosenFrom(params, filter.sections) : {});
+  const [ticked, setTicked] = useState(() => ({ address: params.toString(), chosen: read() }));
+  // A new address (a redirect after Restore or Undo, or Back) is read again; a tick shows at once, before the address catches up.
+  let chosen = ticked.chosen;
+  if (ticked.address !== params.toString()) {
+    chosen = read();
+    setTicked({ address: params.toString(), chosen });
+  }
   const choose = (next: Chosen) => {
-    setChosen(next);
+    setTicked((t) => ({ ...t, chosen: next }));
     if (!filter) return;
     // Next keeps useSearchParams in step with replaceState, and doesn't ask the server again.
     const search = withChosen(new URLSearchParams(window.location.search), filter.sections, next).toString();
@@ -49,8 +56,14 @@ export function useListSearch() {
 
 /** Whether a row with this title and these facets shows. */
 function useShows() {
+  const { query, chosen, filter } = use(Query);
+  return (text: string, facets?: Facets) => matchesSearch(query, text) && matchesFilter(filter?.sections ?? [], chosen, facets);
+}
+
+/** Whether nothing is searched for or ticked. */
+function useUnfiltered() {
   const { query, chosen } = use(Query);
-  return (text: string, facets?: Facets) => matchesSearch(query, text) && matchesFilter(chosen, facets);
+  return query.trim() === "" && chosenCount(chosen) === 0;
 }
 
 export function SearchBox({ placeholder }: { placeholder: string }) {
@@ -75,16 +88,30 @@ export function SearchItem({ text, facets, children }: { text: string; facets?: 
   return useShows()(text, facets) ? children : null;
 }
 
-/** A group of rows (a heading and its list) that hides when none of its rows match. `facets` go with `texts`, row by row. */
-export function SearchGroup({ texts, facets, children }: { texts: readonly string[]; facets?: readonly Facets[]; children: ReactNode }) {
+/**
+ * A group of rows (a heading and its list) that hides when none of its rows
+ * match. `facets` go with `texts`, row by row. With `keep`, it shows anyway
+ * while nothing is searched for or ticked, like an empty Canvas group.
+ */
+export function SearchGroup({
+  texts,
+  facets,
+  keep = false,
+  children,
+}: {
+  texts: readonly string[];
+  facets?: readonly Facets[];
+  keep?: boolean;
+  children: ReactNode;
+}) {
   const shows = useShows();
-  return texts.some((t, i) => shows(t, facets?.[i])) ? children : null;
+  const unfiltered = useUnfiltered();
+  return (keep && unfiltered) || texts.some((t, i) => shows(t, facets?.[i])) ? children : null;
 }
 
-/** Shows only while nothing is searched for or filtered: an empty group, which has nothing to match. */
+/** Shows only while nothing is searched for or filtered: what an empty group says. */
 export function WhenUnfiltered({ children }: { children: ReactNode }) {
-  const { query, chosen } = use(Query);
-  return query.trim() === "" && chosenCount(chosen) === 0 ? children : null;
+  return useUnfiltered() ? children : null;
 }
 
 /** Says so when the teacher searched or filtered and nothing in `texts` matched. */

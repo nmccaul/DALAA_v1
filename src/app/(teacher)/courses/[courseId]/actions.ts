@@ -9,6 +9,7 @@ import { moveActivity } from "@/activities/move";
 import { setPublished } from "@/activities/publish";
 import { setActivityTags } from "@/activities/tags";
 import { deleteActivity } from "@/activities/delete";
+import { restoreFromTrash, setArchived, trashActivity } from "@/activities/trash";
 import { requireActor } from "@/auth/current";
 import { clientFor } from "@/canvas/connection";
 import type { DeleteState } from "@/components/confirm-delete";
@@ -43,6 +44,35 @@ export async function deleteActivityAction(_prev: DeleteState, form: FormData): 
   const deleted = await deleteActivity(db(), await requireActor(), String(form.get("activityId") ?? ""), form.get("confirmed") === "1");
   if (!deleted.ok) return { error: deleted.reason };
   redirect(`/courses/${deleted.courseId}?deleted=1`);
+}
+
+export type TrashState = { error?: string };
+
+/**
+ * "Move to trash" on an Activities row (D-061). `confirmed` is the "their
+ * work goes when Trash empties" box, required only once a student has
+ * started. The list then says where it went, with Undo.
+ */
+export async function trashActivityAction(_prev: TrashState, form: FormData): Promise<TrashState> {
+  const activityId = String(form.get("activityId") ?? "");
+  const trashed = await trashActivity(db(), await requireActor(), activityId, form.get("confirmed") === "1");
+  if (!trashed.ok) return { error: trashed.reason };
+  redirect(`/courses/${trashed.courseId}?trashed=${activityId}`);
+}
+
+/** Restore (from Trash) and Unarchive on a row, and Undo after trashing or archiving: back in the list where it was. */
+export async function restoreActivityAction(form: FormData): Promise<void> {
+  const activityId = String(form.get("activityId") ?? "");
+  const actor = await requireActor();
+  const back = form.get("from") === "archive" ? await setArchived(db(), actor, activityId, false) : await restoreFromTrash(db(), actor, activityId);
+  if (back.ok) redirect(`/courses/${back.courseId}#${activityAnchor(activityId)}`);
+}
+
+/** Archive on a row (D-061): hidden from the list until the teacher filters for it. */
+export async function archiveActivityAction(form: FormData): Promise<void> {
+  const activityId = String(form.get("activityId") ?? "");
+  const archived = await setArchived(db(), await requireActor(), activityId, true);
+  if (archived.ok) redirect(`/courses/${archived.courseId}?archived=${activityId}`);
 }
 
 export type PublishState = { error?: string; note?: string };
