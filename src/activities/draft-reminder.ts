@@ -1,7 +1,7 @@
 /**
  * The Activities tab's one "activities aren't finished" line (Lucy, feedback
- * ecab5418, b0f7f57b). It shows on Assigned only: Not assigned already lists
- * the drafts. ✕ hides it until a new draft appears; "Remind me tomorrow"
+ * ecab5418, b0f7f57b). It shows only when something is in Canvas: otherwise
+ * the drafts already open the list. ✕ hides it until a new draft appears; "Remind me tomorrow"
  * hides it for a day. The choice is one cookie the server reads, so a hidden
  * line never flashes on load. No server imports: the line's client buttons
  * write the cookie.
@@ -27,9 +27,9 @@ export function reminderHidden(value: string | undefined, draftIds: readonly str
   return Number.isFinite(time) && time > now;
 }
 
-/** Whether the Activities tab shows the line: on its Assigned view only. */
-export function showsReminder(view: string, draftIds: readonly string[], cookie: string | undefined, now = Date.now()): boolean {
-  return view === "assigned" && draftIds.length > 0 && !reminderHidden(cookie, draftIds, now);
+/** Whether the Activities tab shows the line: when something is in Canvas, so the drafts sit below it (D-061). */
+export function showsReminder(anyInCanvas: boolean, draftIds: readonly string[], cookie: string | undefined, now = Date.now()): boolean {
+  return anyInCanvas && draftIds.length > 0 && !reminderHidden(cookie, draftIds, now);
 }
 
 /** "2 activities aren't finished." and the link's words. */

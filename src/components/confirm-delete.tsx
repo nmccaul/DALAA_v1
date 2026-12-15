@@ -12,7 +12,8 @@ export type DeleteState = { error?: string };
  * `action` (with `fields` as hidden inputs). With `mustTick`, Delete waits
  * for that box (sent as `confirmed=1`). With `blocked`, the dialog says why
  * it can't be deleted instead of asking. With `label`, the button is that
- * small text instead of a trash icon.
+ * small text instead of a trash icon, styled by `labelClassName` if given
+ * (a row's ⋮ menu item).
  */
 export function ConfirmDelete({
   action,
@@ -22,6 +23,7 @@ export function ConfirmDelete({
   mustTick,
   blocked,
   label,
+  labelClassName,
 }: {
   action: (state: DeleteState, form: FormData) => Promise<DeleteState>;
   fields: Record<string, string>;
@@ -32,6 +34,7 @@ export function ConfirmDelete({
   mustTick?: string;
   blocked?: string;
   label?: string;
+  labelClassName?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [ticked, setTicked] = useState(false);
@@ -44,7 +47,7 @@ export function ConfirmDelete({
         <button
           type="button"
           onClick={() => dialog.current?.showModal()}
-          className="shrink-0 text-sm whitespace-nowrap text-muted underline hover:text-danger"
+          className={labelClassName ?? "shrink-0 text-sm whitespace-nowrap text-muted underline hover:text-danger"}
         >
           {label}
         </button>

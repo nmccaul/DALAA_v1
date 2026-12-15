@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -9,12 +10,13 @@ import { loginIdLabel } from "@/auth/login-id";
 import { ActivityMenu } from "@/components/activity-menu";
 import { ListSearch, NoMatches, SearchBox, SearchGroup, SearchItem } from "@/components/list-search";
 import { LocalTime } from "@/components/local-time";
-import { Button, ButtonLink, EmptyState } from "@/components/ui";
+import { RowMenu } from "@/components/row-menu";
+import { Button, EmptyState, rowMenuItem } from "@/components/ui";
 import { loadTaughtCourse } from "@/courses/load";
 import { keepFrom } from "@/courses/origin";
 import { COURSE_MENU_LABEL } from "@/lti/config";
 import { db } from "@/db/client";
-import { editActivityPath, teacherActivityPath } from "@/tools/catalog";
+import { activityAnchor, activityListPath, editActivityPath, NOT_IN_CANVAS_ANCHOR, teacherActivityPath } from "@/tools/catalog";
 import { describeActivity } from "@/tools/screens";
 import { copyActivityAction } from "./actions";
 import { DeleteActivity } from "./delete-activity";
@@ -26,9 +28,9 @@ const pointsFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }
 const points = (p: number | null) => (p === null ? "" : ` · ${pointsFormat.format(p)} ${p === 1 ? "pt" : "pts"}`);
 
 /**
- * The Activities tab (D-034): what's assigned in Canvas on top; below it, this
- * course's other activities, or the teacher's activities from their other
- * courses to copy in.
+ * The Activities tab (D-061): one list, grouped like Canvas Assignments, with
+ * what's in Canvas on top and "Not in Canvas yet" below. + Activity's "Copy
+ * one from another course" shows the teacher's other courses instead.
  */
 export default async function CourseAssignmentsPage({ params, searchParams }: PageProps<"/courses/[courseId]">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
@@ -69,19 +71,36 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
     );
   }
 
-  const assigned = activities.filter((a) => a.assigned);
-  const notAssigned = activities.filter((a) => !a.assigned);
   const base = `/courses/${course.id}`;
   const assignOn = assignToCanvasOn();
-  const view = activitiesView(q.show, { assigned: assigned.length, notAssigned: notAssigned.length, other: elsewhere.length });
+  const view = activitiesView(q.show);
+
+  if (view === "other") {
+    return (
+      <ListSearch className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SearchBox placeholder="Search for activity" />
+          <Link href={base} className="text-sm text-accent-text hover:underline">
+            ← This course&apos;s activities
+          </Link>
+        </div>
+        <h2 className="text-lg font-bold">Copy one from another course</h2>
+        {q.copyerror && (
+          <p role="alert" className="rounded-control border border-border-strong bg-subtle px-4 py-3">
+            We couldn&apos;t copy that activity. You can copy only from courses you teach.
+          </p>
+        )}
+        <OtherCourses activities={elsewhere} courseId={course.id} />
+      </ListSearch>
+    );
+  }
+
+  const inCanvas = activities.filter((a) => a.assigned);
+  const notInCanvas = activities.filter((a) => !a.assigned);
   // Unfinished drafts, so a teacher who stepped away finds them again (feedback 391261a8, b0f7f57b).
-  const drafts = notAssigned.filter((a) => a.status === "draft").map((a) => a.id);
-  const remind = showsReminder(view, drafts, (await cookies()).get(REMINDER_COOKIE)?.value);
-  const views = [
-    { key: "assigned", label: "Assigned", count: assigned.length },
-    { key: "unassigned", label: "Not assigned", count: notAssigned.length },
-    { key: "other", label: "Other courses", wide: "From my other courses", count: elsewhere.length },
-  ] as const;
+  const drafts = notInCanvas.filter((a) => a.status === "draft").map((a) => a.id);
+  const remind = showsReminder(inCanvas.length > 0, drafts, (await cookies()).get(REMINDER_COOKIE)?.value);
+  const row = (a: ActivityRow) => <CourseRow key={a.id} activity={a} courseId={course.id} assignOn={assignOn} />;
 
   return (
     <ListSearch className="flex flex-col gap-4">
@@ -92,31 +111,7 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
           {create}
         </div>
       </div>
-      <div>
-        <nav aria-label="Show activities" className="inline-flex overflow-x-auto rounded-control border border-border-strong text-sm">
-          {views.map((v, i) => (
-            <Link
-              key={v.key}
-              href={`${base}?show=${v.key}`}
-              aria-current={v.key === view ? "page" : undefined}
-              className={`px-2.5 py-2 whitespace-nowrap sm:px-3.5 ${i > 0 ? "border-l border-border-strong" : ""} ${
-                v.key === view ? "bg-accent font-bold text-white" : "bg-surface text-accent-text hover:bg-subtle"
-              }`}
-            >
-              {"wide" in v ? (
-                <>
-                  <span className="sm:hidden">{v.label}</span>
-                  <span className="hidden sm:inline">{v.wide}</span>
-                </>
-              ) : (
-                v.label
-              )}{" "}
-              ({v.count})
-            </Link>
-          ))}
-        </nav>
-      </div>
-      {remind && <DraftReminder draftIds={drafts} href={`${base}?show=unassigned`} />}
+      {remind && <DraftReminder draftIds={drafts} href={activityListPath(course.id)} />}
       {q.deleted && (
         <p role="status" className="rounded-control bg-accent-soft px-4 py-3 text-accent-text">
           Activity deleted.
@@ -128,137 +123,128 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
         </p>
       )}
 
-      {view === "assigned" ? (
-        assigned.length === 0 ? (
-          <p className="border border-dashed border-border-strong px-6 py-10 text-muted">
-            Nothing is assigned yet. Activities you add to Canvas show up here.
-          </p>
-        ) : (
-          <SearchableList
-            rows={assigned}
-            noun="assigned activities"
-            row={(a) => (
-              <CourseRow
-                activity={a}
-                courseId={course.id}
-                actions={
-                  <>
-                    {assignOn && a.canvasAssignmentId && (
-                      <Link href={`${base}/activities/${a.id}/assign`} className="text-sm text-accent-text hover:underline">
-                        Change due date
-                      </Link>
-                    )}
-                    <EditButton href={editActivityPath(course.id, a)} />
-                    <DeleteActivity activity={a} />
-                  </>
-                }
-              />
-            )}
-          />
-        )
-      ) : view === "other" ? (
-        <OtherCourses activities={elsewhere} courseId={course.id} />
-      ) : notAssigned.length === 0 ? (
-        <p className="border border-dashed border-border-strong px-6 py-10 text-muted">
-          Everything in this course is assigned. Use + Activity to make another.
-        </p>
-      ) : (
-        <SearchableList
-          rows={notAssigned}
-          noun="activities"
-          row={(a) => (
-            <CourseRow
-              activity={a}
-              courseId={course.id}
-              actions={
-                <>
-                  {assignOn && (
-                    <ButtonLink href={`${base}/activities/${a.id}/assign`} className="text-sm">
-                      Assign
-                    </ButtonLink>
-                  )}
-                  <EditButton href={editActivityPath(course.id, a)} />
-                  <CopyButton activityId={a.id} courseId={course.id} label="Copy" />
-                  <DeleteActivity activity={a} />
-                </>
-              }
-            />
-          )}
-        />
-      )}
-
-      <p className="text-sm text-muted">
-        {assignOn
-          ? "Assign adds an activity to Canvas Assignments, where students open it and where its grade goes."
-          : `Published means students can open it once it's in Canvas. To add it, in Canvas go to Assignments → + Assignment → Submission type: External Tool → Find → ${COURSE_MENU_LABEL}, and pick it. It moves to Assigned after the first time someone opens it from there.`}
-      </p>
+      <ActivityGroup
+        title="In Canvas"
+        rows={inCanvas}
+        empty={
+          assignOn
+            ? "Nothing is in Canvas yet. Assign adds an activity to Canvas Assignments, where students open it and where its grade goes."
+            : `Nothing is in Canvas yet. To add one, in Canvas go to Assignments → + Assignment → Submission type: External Tool → Find → ${COURSE_MENU_LABEL}, and pick it. It moves here after the first time someone opens it from there.`
+        }
+        row={row}
+      />
+      <ActivityGroup
+        id={NOT_IN_CANVAS_ANCHOR}
+        title="Not in Canvas yet"
+        rows={notInCanvas}
+        empty="Everything in this course is in Canvas. Use + Activity to make another."
+        row={row}
+      />
+      <NoMatches texts={activities.map((a) => a.title)} noun="activities" />
     </ListSearch>
   );
 }
 
-/** A bordered list of activities the search box filters, with a note when nothing matches. */
-function SearchableList<T extends { id: string; title: string }>({
+/**
+ * One group of the list, like a Canvas assignment group (D-061): a heading
+ * with its count, then its rows. While searching it hides when none of its
+ * rows match.
+ */
+function ActivityGroup({
+  id,
+  title,
   rows,
-  noun,
+  empty,
   row,
 }: {
-  rows: readonly T[];
-  noun: string;
-  row: (activity: T) => ReactNode;
+  id?: string;
+  title: string;
+  rows: readonly ActivityRow[];
+  empty: string;
+  row: (a: ActivityRow) => ReactNode;
 }) {
-  const titles = rows.map((a) => a.title);
-  return (
-    <>
-      <SearchGroup texts={titles}>
-        <ul className="flex flex-col divide-y divide-border border border-border">
+  const section = (
+    <section id={id} aria-label={title} className="scroll-mt-4 border border-border">
+      <h2 className="flex items-baseline gap-2 border-b border-border bg-subtle px-4 py-2.5 text-base font-bold">
+        {title} <span className="text-sm font-normal text-muted">{rows.length}</span>
+      </h2>
+      {rows.length === 0 ? (
+        <p className="px-4 py-6 text-muted">{empty}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-border">
           {rows.map((a) => (
             <SearchItem key={a.id} text={a.title}>
               {row(a)}
             </SearchItem>
           ))}
         </ul>
-      </SearchGroup>
-      <NoMatches texts={titles} noun={noun} />
-    </>
+      )}
+    </section>
   );
+  return rows.length === 0 ? section : <SearchGroup texts={rows.map((a) => a.title)}>{section}</SearchGroup>;
 }
 
-function CourseRow({ activity: a, courseId, actions }: { activity: ActivityRow; courseId: string; actions?: ReactNode }) {
+/**
+ * A Canvas-style row (D-061): the kind's icon, the title, what it is with its
+ * due date and points, then whether students can see it and a ⋮ menu.
+ */
+function CourseRow({ activity: a, courseId, assignOn }: { activity: ActivityRow; courseId: string; assignOn: boolean }) {
   const { label, icon: Icon } = describeActivity(a);
+  const base = `/courses/${courseId}`;
+  const published = a.status === "published";
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 pr-4 pl-4 hover:bg-subtle">
+    <li id={activityAnchor(a.id)} className="flex scroll-mt-4 items-center gap-x-4 py-3 pr-2 pl-4 hover:bg-subtle">
       {Icon && (
         <span className="shrink-0">
           <Icon size={24} aria-hidden />
         </span>
       )}
-      <div className="flex min-w-0 flex-[1_1_260px] flex-col">
-        <Link
-          href={teacherActivityPath(courseId, a)}
-          className="font-bold break-words text-text hover:text-accent hover:underline"
-        >
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Link href={teacherActivityPath(courseId, a)} className="font-bold break-words text-text hover:text-accent hover:underline">
           {a.title}
         </Link>
         <span className="mt-0.5 text-[13px] text-muted">
           {label}
-          {points(a.points)}
           {" · "}
           {a.dueAt ? <>Due <LocalTime value={a.dueAt} /></> : "No due date"}
+          {points(a.points)}
+          {published && ` · ${a.submitted} submitted · ${a.graded} graded`}
         </span>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-x-3.5 gap-y-2">
-        <StatusPill status={a.status} />
-        <span className="text-right text-sm text-muted">
-          {a.status === "published" ? `${a.submitted} submitted · ${a.graded} graded` : "Students can’t see it"}
-        </span>
-        {a.status === "published" && (
-          <Link href={`/courses/${courseId}/results?assignment=${a.id}`} className="text-sm text-accent-text hover:underline">
-            Results
+      <PublishIcon published={published} />
+      <RowMenu label={`Actions for ${a.title}`}>
+        <Link href={editActivityPath(courseId, a)} className={rowMenuItem}>
+          Edit
+        </Link>
+        {published && (
+          <Link href={`${base}/results?assignment=${a.id}`} className={rowMenuItem}>
+            Open results
           </Link>
         )}
-        {actions}
-      </div>
+        {assignOn && (!a.assigned || a.canvasAssignmentId) && (
+          <Link href={`${base}/activities/${a.id}/assign`} className={rowMenuItem}>
+            {a.assigned ? "Change due date" : "Assign"}
+          </Link>
+        )}
+        <CopyButton activityId={a.id} courseId={courseId} label="Copy" menuItem />
+        <div className="my-1 border-t border-border" />
+        <DeleteActivity activity={a} label="Delete…" labelClassName={`${rowMenuItem} hover:text-danger`} />
+      </RowMenu>
     </li>
+  );
+}
+
+/** Whether students can see it, as stored: Canvas's green check, or a grey circle for a draft. */
+function PublishIcon({ published }: { published: boolean }) {
+  const text = published ? "Published" : "Draft: students can’t see it";
+  return (
+    <span role="img" aria-label={text} title={text} className="grid size-9 shrink-0 place-items-center">
+      {published ? (
+        <CheckCircle size={24} weight="fill" className="text-success" aria-hidden />
+      ) : (
+        <Circle size={24} className="text-muted" aria-hidden />
+      )}
+    </span>
   );
 }
 
@@ -345,25 +331,20 @@ function StatusPill({ status }: { status: "draft" | "published" }) {
   );
 }
 
-/** Opens the activity in the creation wizard (its setup steps) to change it. */
-function EditButton({ href }: { href: string }) {
-  return (
-    <ButtonLink href={href} variant="secondary" className="text-sm">
-      Edit
-    </ButtonLink>
-  );
-}
-
-/** Copies the activity into this course as a draft and opens the copy. */
-function CopyButton({ activityId, courseId, label }: { activityId: string; courseId: string; label: string }) {
+/** Copies the activity into this course as a draft and opens the copy: a button, or an item in a row's ⋮ menu. */
+function CopyButton({ activityId, courseId, label, menuItem = false }: { activityId: string; courseId: string; label: string; menuItem?: boolean }) {
   return (
     <form action={copyActivityAction}>
       <input type="hidden" name="courseId" value={courseId} />
       <input type="hidden" name="activityId" value={activityId} />
       <input type="hidden" name="creationKey" value={randomUUID()} />
-      <Button variant="secondary" className="text-sm">
-        {label}
-      </Button>
+      {menuItem ? (
+        <button className={rowMenuItem}>{label}</button>
+      ) : (
+        <Button variant="secondary" className="text-sm">
+          {label}
+        </Button>
+      )}
     </form>
   );
 }

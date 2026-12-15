@@ -113,13 +113,18 @@ export function editActivityPath(courseId: string, a: { id: string; tool: string
   return `/courses/${courseId}/activities/${a.id}${opens ?? ""}`;
 }
 
+/** Where the Activities tab's "Not in Canvas yet" group starts (D-061), as a page anchor. */
+export const NOT_IN_CANVAS_ANCHOR = "not-in-canvas";
+
+/** An activity's row on the Activities tab, as a page anchor. */
+export const activityAnchor = (id: string) => `activity-${id}`;
+
 /**
- * The Activities tab's list an activity sits in: Assigned or Not assigned.
- * Leaving an activity goes back there, not to whichever list the tab opens
- * on (feedback a5b82cc1).
+ * The Activities tab, at the activity's row: leaving an activity goes back to
+ * it (feedback a5b82cc1). Without one, at "Not in Canvas yet", where drafts wait.
  */
-export function activityListPath(courseId: string, a: { assigned: boolean }): string {
-  return `/courses/${courseId}?show=${a.assigned ? "assigned" : "unassigned"}`;
+export function activityListPath(courseId: string, a: { id: string } | null = null): string {
+  return `/courses/${courseId}#${a ? activityAnchor(a.id) : NOT_IN_CANVAS_ANCHOR}`;
 }
 
 export function teacherActivityPath(courseId: string, a: { id: string; tool: string; status: "draft" | "published" }): string {

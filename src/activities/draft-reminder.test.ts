@@ -23,12 +23,11 @@ describe("draft reminder", () => {
     expect(reminderHidden("1f0e3a2c-0000-4000-8000-000000000000.never", ["1f0e3a2c-0000-4000-8000-000000000000"], now)).toBe(false);
   });
 
-  it("shows on Assigned only, when there are drafts", () => {
-    expect(showsReminder("assigned", ["a"], undefined, now)).toBe(true);
-    expect(showsReminder("unassigned", ["a"], undefined, now)).toBe(false);
-    expect(showsReminder("other", ["a"], undefined, now)).toBe(false);
-    expect(showsReminder("assigned", [], undefined, now)).toBe(false);
-    expect(showsReminder("assigned", ["a"], reminderValue(["a"], "never"), now)).toBe(false);
+  it("shows when something is in Canvas and there are drafts", () => {
+    expect(showsReminder(true, ["a"], undefined, now)).toBe(true);
+    expect(showsReminder(false, ["a"], undefined, now)).toBe(false);
+    expect(showsReminder(true, [], undefined, now)).toBe(false);
+    expect(showsReminder(true, ["a"], reminderValue(["a"], "never"), now)).toBe(false);
   });
 
   it("counts what isn't finished", () => {

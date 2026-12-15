@@ -34,6 +34,5 @@ export async function copyActivityAction(form: FormData): Promise<void> {
 export async function deleteActivityAction(_prev: DeleteState, form: FormData): Promise<DeleteState> {
   const deleted = await deleteActivity(db(), await requireActor(), String(form.get("activityId") ?? ""), form.get("confirmed") === "1");
   if (!deleted.ok) return { error: deleted.reason };
-  const show = form.get("show") === "assigned" ? "assigned" : "unassigned";
-  redirect(`/courses/${deleted.courseId}?show=${show}&deleted=1`);
+  redirect(`/courses/${deleted.courseId}?deleted=1`);
 }

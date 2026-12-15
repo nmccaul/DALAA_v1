@@ -39,9 +39,9 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
     {
       done: activities.some((a) => a.status === "published"),
       title: "Publish it to students",
-      detail: "Open a draft under Not assigned, try it as a student, then Assign or Publish it on its last step.",
-      // Not the same link as Create (Lucy's 62dab3f4): drafts wait under Not assigned.
-      link: activities.length ? { href: activityListPath(course.id, { assigned: false }), label: "Not assigned" } : null,
+      detail: "Open a draft under Not in Canvas yet, try it as a student, then Assign or Publish it on its last step.",
+      // Not the same link as Create (Lucy's 62dab3f4): drafts wait under Not in Canvas yet.
+      link: activities.length ? { href: activityListPath(course.id), label: "Not in Canvas yet" } : null,
     },
   ];
 

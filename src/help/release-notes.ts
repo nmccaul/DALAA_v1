@@ -39,6 +39,12 @@ export function notesFor(notes: readonly ReleaseNote[], audiences: readonly Audi
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-15",
+    changes: [
+      "Activities is one list, like Canvas Assignments: what's in Canvas on top, then \"Not in Canvas yet\". Each row shows its due date and points, a green check when students can see it, and a ⋮ menu with Edit, Open results, Assign, Copy and Delete. To copy one from another course, use + Activity.",
+    ],
+  },
+  {
     date: "2026-12-09",
     changes: [
       { for: "team", text: "Release notes have their own tab in the superuser portal, after Feedback, and now cover every audience: teachers, department admins, the DALAA team and the website. Each line says whom it's for." },

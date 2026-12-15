@@ -59,10 +59,9 @@ export const setupPath = (courseId: string, activityId: string, step: WizardStep
 
 /**
  * "Save and finish later" (PRD: one meaning everywhere): save, then the
- * Activities list the activity is in (Not assigned for a draft), where the
- * teacher picks it up again.
+ * activity's row on the Activities tab, where the teacher picks it up again.
  */
-export const finishLaterPath = (courseId: string, activity: { assigned: boolean }, from: string | null = null) =>
+export const finishLaterPath = (courseId: string, activity: { id: string }, from: string | null = null) =>
   from ? originListPath(from) : activityListPath(courseId, activity);
 
 /**
@@ -72,7 +71,7 @@ export const finishLaterPath = (courseId: string, activity: { assigned: boolean 
  * step and led back to by "Save and finish later".
  */
 export function savedStepRedirect(
-  activity: { courseId: string; id: string; assigned: boolean },
+  activity: { courseId: string; id: string },
   step: unknown,
   intent: unknown,
   picker: string | null,
