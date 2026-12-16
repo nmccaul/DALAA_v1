@@ -114,8 +114,11 @@ there's an exception.**
   deletes).
 - Canvas connection expired or revoked: a friendly "Connect with Canvas again",
   never a generic error.
-- Next term: re-use activities from the course's **Activities** tab (*From my
-  other courses*); a copy brings its materials along (D-034).
+- The **Activities** tab is one list grouped like Canvas Assignments, with
+  publish, edit, tags, a filter, Archive and Trash (D-061). **Materials** is a
+  table like Canvas Files, with folders and the same filter (D-062).
+- Next term: re-use activities from another course (+ Activity → *Copy one
+  from another course*); a copy brings its materials along (D-034).
 
 ## 6. Student flow
 

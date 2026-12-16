@@ -5,10 +5,10 @@ import { listModels } from "@/ai/openrouter";
 import { loginIdLabel } from "@/auth/login-id";
 import { getConnection } from "@/canvas/connection";
 import { LocalTime } from "@/components/local-time";
-import { Button, ButtonLink } from "@/components/ui";
+import { ButtonLink } from "@/components/ui";
 import { db } from "@/db/client";
 import type { Actor } from "@/db/scope";
-import { disconnectCanvasAction } from "@/app/(teacher)/canvas/connect/actions";
+import { DisconnectCanvas } from "./disconnect-canvas";
 import { ModelPicks, PayChoice, type FormPlace } from "./pay-choice";
 import { ownKeyAllowed } from "@/ai/own-key";
 
@@ -83,9 +83,7 @@ export async function DalaaPreferences({ actor, place }: { actor: Actor; place: 
             </dl>
             <div className="flex flex-wrap gap-3">
               <ButtonLink href={`/canvas/connect?next=${encodeURIComponent(place.returnTo)}`} variant="secondary">Connect again</ButtonLink>
-              <form action={disconnectCanvasAction}>
-                <Button variant="secondary">Disconnect</Button>
-              </form>
+              <DisconnectCanvas />
             </div>
           </div>
         ) : (
