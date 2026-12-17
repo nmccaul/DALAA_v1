@@ -43,7 +43,8 @@ export function chatSystemPrompt(
   const parts = [
     `You are ${persona.name}, ${persona.title}, in a conversation with a student. Stay in character the whole time.`,
     `Who you are: ${persona.background}`,
-    `How you talk: ${persona.tone}`,
+    // Tone is optional: left blank, the line is left out rather than sent empty.
+    ...(persona.tone ? [`How you talk: ${persona.tone}`] : []),
     `How much you help: ${HELPFULNESS[persona.helpfulness]}`,
     `What kind of conversation this is: ${MODES[settings.mode].promptSeed}`,
     `The situation (where it says "the AI", that's you): ${scenario.situation}`,
