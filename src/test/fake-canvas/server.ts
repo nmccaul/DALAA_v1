@@ -70,7 +70,11 @@ export async function practiceCanvas(request: Request): Promise<Response> {
     if (!groups) return notFound();
     if (!url.searchParams.getAll("include[]").includes("assignments")) return paginate(url, groups);
     const list = assignments.get(courseId) ?? [];
-    return paginate(url, groups.map((g) => ({ ...g, assignments: list.filter((a) => a.assignment_group_id === g.id) })));
+    // Like Canvas, each with its place in its group, from 1.
+    return paginate(
+      url,
+      groups.map((g) => ({ ...g, assignments: list.filter((a) => a.assignment_group_id === g.id).map((a, i) => ({ ...a, position: i + 1 })) })),
+    );
   }
   if ((match = path.match(/^\/api\/v1\/courses\/(\d+)$/))) {
     const course = PRACTICE_COURSES.find((c) => c.id === Number(match![1]));

@@ -111,12 +111,26 @@ export type CanvasAssignment = {
   due_at: string | null;
   lock_at: string | null;
   assignment_group_id: number;
+  /** Its place in its assignment group, as Canvas Assignments orders it. */
+  position?: number;
   published: boolean;
   submission_types: string[];
   html_url: string;
   /** `resource_link_id`: the LTI resource link Canvas launches it with (D-061: matched to activities linked from Canvas). */
   external_tool_tag_attributes?: { url: string; new_tab: boolean; resource_link_id?: string } | null;
 };
+
+/**
+ * A group's assignments in Canvas's order: by `position` where Canvas sends
+ * it, else as listed. Canvas doesn't promise the order `include[]=assignments`
+ * lists them in, and dragging places an activity by this order.
+ */
+export function inCanvasOrder(assignments: readonly CanvasAssignment[]): CanvasAssignment[] {
+  return assignments
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => (x.a.position ?? x.i) - (y.a.position ?? y.i) || x.i - y.i)
+    .map((x) => x.a);
+}
 
 /**
  * An external-tool assignment that launches an activity. On update, a field

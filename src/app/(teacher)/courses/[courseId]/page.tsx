@@ -49,8 +49,9 @@ const points = (p: number | null) => (p === null ? "" : ` · ${pointsFormat.form
 export default async function CourseAssignmentsPage({ params, searchParams }: PageProps<"/courses/[courseId]">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
-  // What has been in Trash too long goes now; no scheduler needed (D-061).
-  await emptyTrash(db(), actor, course.id);
+  // What has been in Trash too long goes now; no scheduler needed (D-061). Not while
+  // someone views as the teacher (D-053): that's read only, and this deletes.
+  if (!actor.viewing) await emptyTrash(db(), actor, course.id);
   const [activities, elsewhere, tagging] = await Promise.all([
     listCourseActivities(db(), actor, course.id),
     listOtherCourseActivities(db(), actor, course.id),

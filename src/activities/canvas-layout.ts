@@ -6,7 +6,7 @@
  * client (src/canvas/connection.ts).
  */
 
-import { CanvasError, type CanvasAssignment, type CanvasClient } from "@/canvas/client";
+import { CanvasError, inCanvasOrder, type CanvasAssignment, type CanvasClient } from "@/canvas/client";
 import { clientFor } from "@/canvas/connection";
 import { VaultError } from "@/canvas/vault";
 import { canvasIdOf, taughtCourse } from "@/courses/class-list";
@@ -29,10 +29,13 @@ export async function loadCanvasLayout(client: CanvasClient, canvasCourseId: num
     client.modules(canvasCourseId),
   ]);
   const moduleOf = new Map<number, string>();
-  for (const m of [...modules].sort((a, b) => a.position - b.position)) {
-    // Canvas leaves `items` out of a module with many; read those on their own.
-    const items = m.items ?? (m.items_count > 0 ? await client.moduleItems(canvasCourseId, m.id) : []);
-    for (const item of items) {
+  const sorted = [...modules].sort((a, b) => a.position - b.position);
+  // Canvas leaves `items` out of a module with many; read those on their own, a few at a time (the page waits on them).
+  const items = await mapLimit(sorted, MODULE_READS, (m) =>
+    m.items ? Promise.resolve(m.items) : m.items_count > 0 ? client.moduleItems(canvasCourseId, m.id) : Promise.resolve([]),
+  );
+  for (const [i, m] of sorted.entries()) {
+    for (const item of items[i]) {
       if (item.type === "Assignment" && item.content_id !== undefined && !moduleOf.has(item.content_id)) {
         moduleOf.set(item.content_id, m.name);
       }
@@ -46,10 +49,27 @@ export async function loadCanvasLayout(client: CanvasClient, canvasCourseId: num
         id: g.id,
         name: g.name,
         weight: weighted ? (g.group_weight ?? 0) : null,
-        assignments: g.assignments ?? [],
+        assignments: inCanvasOrder(g.assignments ?? []),
       })),
     moduleOf,
   };
+}
+
+/** How many module item reads run at once: fast enough for the page, gentle on Canvas's throttle. */
+const MODULE_READS = 4;
+
+/** `run` over `items`, at most `limit` at a time, results in `items`' order. Rejects with the first failure. */
+async function mapLimit<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await run(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 /** Why the list isn't grouped like Canvas. */

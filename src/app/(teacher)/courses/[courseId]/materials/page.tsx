@@ -90,8 +90,9 @@ export default async function MaterialsPage({ params, searchParams }: PageProps<
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
   const base = `/courses/${course.id}/materials`;
-  // What has been in Trash too long goes now; no scheduler needed.
-  await emptyMaterialTrash(db(), actor, course.id);
+  // What has been in Trash too long goes now; no scheduler needed. Not while
+  // someone views as the teacher (D-053): that's read only, and this deletes.
+  if (!actor.viewing) await emptyMaterialTrash(db(), actor, course.id);
   const [{ rows, canvas }, folders, tagging] = await Promise.all([
     loadMaterialRows(db(), actor, course.id, { withTrash: true }),
     listFolders(db(), actor, course.id),

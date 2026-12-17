@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CanvasError, type CanvasAssignment } from "@/canvas/client";
+import { CanvasError, inCanvasOrder, type CanvasAssignment } from "@/canvas/client";
 import type { Actor } from "@/db/scope";
 import { createCourse, linkedCourse } from "@/test/course";
 import { testDb } from "@/test/db";
@@ -49,6 +49,17 @@ describe("assignmentFor", () => {
   it("finds nothing for an activity no assignment launches, or a bad URL", () => {
     expect(assignmentFor(activity("a4", { ltiResourceLinkId: "rl-other" }), all)).toBeNull();
     expect(assignmentFor(activity("a5"), [assignment(10, { url: "not a url", new_tab: false })])).toBeNull();
+  });
+});
+
+describe("inCanvasOrder", () => {
+  it("orders a group's assignments by Canvas's position, whatever order they were listed in", () => {
+    const listed = [{ ...assignment(3), position: 3 }, { ...assignment(1), position: 1 }, { ...assignment(2), position: 2 }];
+    expect(inCanvasOrder(listed).map((a) => a.id)).toEqual([1, 2, 3]);
+  });
+
+  it("keeps the listed order when Canvas sends no position", () => {
+    expect(inCanvasOrder([assignment(5), assignment(4)]).map((a) => a.id)).toEqual([5, 4]);
   });
 });
 

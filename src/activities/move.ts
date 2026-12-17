@@ -15,7 +15,7 @@
  * one not in Canvas only changes its group.
  */
 
-import { CanvasError } from "@/canvas/client";
+import { CanvasError, inCanvasOrder } from "@/canvas/client";
 import type { TeacherCanvas } from "@/canvas/connection";
 import { canvasIdOf, taughtCourse } from "@/courses/class-list";
 import type { Actor } from "@/db/scope";
@@ -57,7 +57,7 @@ export async function moveActivity(
       if (before !== undefined) {
         const group = (await canvas.client.assignmentGroupsWithAssignments(canvasCourseId)).find((g) => String(g.id) === groupId);
         if (!group) return { ok: false, reason: "Canvas doesn't have that group anymore. Reload the page to see its groups." };
-        const others = (group.assignments ?? []).filter((a) => String(a.id) !== row.canvas_assignment_id);
+        const others = inCanvasOrder(group.assignments ?? []).filter((a) => String(a.id) !== row.canvas_assignment_id);
         const anchor = before === null ? null : await placeable(db, actor, before);
         const at = anchor ? others.findIndex((a) => a.id === assignmentFor(anchor, others)?.id) : -1;
         position = at < 0 ? others.length + 1 : at + 1;

@@ -33,6 +33,11 @@ export function DisconnectCanvas() {
             <ul className="list-disc pl-5">
               <li>You can&apos;t add Canvas pages or files as materials.</li>
               <li>Assign can&apos;t add activities to Canvas Assignments or change their due dates there.</li>
+              <li>
+                For activities in Canvas, the publish check, Edit and Move to… can&apos;t change them, and you can&apos;t
+                drag them.
+              </li>
+              <li>Activities isn&apos;t grouped by your Canvas assignment groups and modules.</li>
             </ul>
             <p className="text-muted">
               Students can still open activities from Canvas, you can still send grades to the gradebook, and materials
