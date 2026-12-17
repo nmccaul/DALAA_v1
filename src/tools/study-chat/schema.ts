@@ -168,7 +168,9 @@ function settingsSchema(complete: boolean) {
           name: text(80).meta({ title: "Name" }),
           title: text(120).meta({ title: "Role", description: "Who they are, e.g. 'CEO of Harbor Bikes'." }),
           background: text(2000).meta({ title: "Background" }),
-          tone: text(300).meta({ title: "Tone", description: "How they talk, e.g. 'warm but busy'." }),
+          // Optional, even in a finished chat (Lucy, feedback ce8faabf): it sits under More options,
+          // and blank leaves the AI to talk as its role and background suggest (prompt.ts).
+          tone: z.string().trim().max(300).meta({ title: "Tone", description: "How they talk, e.g. 'warm but busy'. Optional." }),
           helpfulness: z.enum(["challenging", "balanced", "supportive"]).meta({
             title: "How much they help",
             description: "Challenging pushes back and gives little away; supportive offers hints.",

@@ -28,6 +28,12 @@ describe("the chat prompt", () => {
     }
   });
 
+  it("leaves out how the persona talks when the teacher gave no tone", () => {
+    const settings = draft();
+    settings.persona.tone = "";
+    expect(chatSystemPrompt(settings, [content], [], null)).not.toContain("How you talk");
+  });
+
   it("runs a Defend chat as an examiner of the student's own work", () => {
     const work = { name: "My essay.docx", body: "Second stores fail when cash flow is seasonal." };
     const prompt = chatSystemPrompt(draft({ mode: "defend", studentWork: true }), [content], [], work);

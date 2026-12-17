@@ -41,6 +41,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-16",
     changes: [
+      "A Study Chat's Tone (under More options) is optional now: you can finish a chat without it, and the AI talks as its role and background suggest.",
       "Disconnect Canvas now asks first, and says what stops working until you connect again.",
       "Materials' Status column says who sees each one: click \"Students + AI\" to hide it from students, or \"AI only\" to show a note to students (that one asks first). A material you just added is a Draft until you click \"Looks good\". Tick materials to tag them or move them to Trash; restore from Trash within 30 days. One that an activity students can open uses can't go to Trash. Filters now cover type, who sees it, status, used in an activity or not, and your tags.",
       "Materials is a table like Canvas Files: name, type, the activities using each, when it last changed and who changed it, who sees it, and a ⋮ menu. Make your own folders with + Folder (they stay in DALAA and never show in Canvas Files), and tick materials to move several into a folder at once. Your Canvas Pages and Files are in the From Canvas folder. Searching looks everywhere and shows where each match is; tick \"Search only in\" to stay in the folder you're in. The kind of material is now under Filters › Type.",

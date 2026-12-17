@@ -174,6 +174,12 @@ describe("setting labels", () => {
     expect(StudyChatSettings.parse(old).studentWork).toBe(false);
   });
 
+  it("accept a finished chat with no tone: it's optional (feedback ce8faabf)", () => {
+    const s = valid();
+    s.persona.tone = "";
+    expect(StudyChatSettings.safeParse(s).success).toBe(true);
+  });
+
   it("name what needs fixing in plain sentences", () => {
     const s = valid();
     s.goal = " ";
