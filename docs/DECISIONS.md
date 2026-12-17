@@ -62,6 +62,8 @@ Still-open questions are in *Open*, after the list.
 | D-058 | Data safety: no test sign-in on the live site, a staging database for previews, backups, soft delete, grade history | current |
 | D-059 | The landing page becomes a small public site, with a menu modelled on LearnWise's | current |
 | D-060 | The dala logo and name on the public site, with LearnWise-style menus; the app follows later | current |
+| D-061 | The Activities tab becomes one list grouped like Canvas Assignments, with publish, edit, tags, a filter, Archive and Trash | current |
+| D-062 | The Materials tab becomes a table like the new Canvas Files page, with folders, "who sees it", tags and a filter | current |
 
 ---
 
@@ -1062,3 +1064,69 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
 - **Real LMS logos**, every one but Canvas marked "Coming soon", with a line on `/integrations` that the names and logos belong to their owners. Canvas and Moodle come from Simple Icons (CC0), Blackboard, D2L and Sakai from their own sites; Schoology and Open LMS are lettered tiles until we have theirs.
 - **The hero has depth, not a flat panel** (2026-12-09, Nathan: "this looks a little boring", pointing at Gemini for Education, Instructure and LearnWise). Every hero sits on a soft brand-blue glow with a faint dot grid. The home hero adds a large faint sparkle, "age of AI" in the accent, and a collage of real screenshots: the student's chat in a tilted window, a crop of the teacher's gradebook floating over it, and a "Runs inside Canvas" chip. Under the hero is a strip of LMS logos, with Canvas live and the rest dimmed. Motion is CSS only and off under reduced motion. Still no stock photos or statistics.
 - **"Our approach" page** (2026-12-09, Nathan; he chose the name over "About us"): `/approach`, in the menu and footer. It sets out three beliefs: AI is powerful with the right infrastructure and risks outsourcing thinking without it; dala is grounded in learning science; student work is private by design. Its privacy lines claim only what the code enforces. It makes no AI-provider retention or FERPA claim until those open questions are settled.
+
+### D-061 · The Activities tab becomes one list grouped like Canvas Assignments, with publish, edit, tags, a filter, Archive and Trash
+*2026-12-15, Dr. Sampson and Lucy, from two clickable mockups (the Activities
+and Materials mockup pages on claude.ai) and their answers to its questions.*
+Amends D-034 (the Assigned / Not assigned / From my other courses switch),
+D-041 (deleting is no longer permanent at once), D-050 (points follow the
+rubric, which now scales) and D-058 (soft delete).
+- **One list, grouped like Canvas Assignments.** The groups are the course's
+  Canvas assignment groups, in Canvas's order with their weights; a last group,
+  "Not in Canvas yet", holds what isn't assigned. Without a Canvas connection
+  there is one plain group. This replaces the switch; "Copy one from another
+  course" stays in the + Activity menu.
+- **Each row** shows a drag handle, the kind's icon, the title, its Canvas
+  module, due date and points, its tags, a publish icon and a ⋮ menu (Edit,
+  Open results, Copy, Move to…, Tags…, Archive, Move to trash).
+- **Publish is one switch in both places:** it sets whether students can see
+  the activity, in DALAA and on its Canvas assignment. An activity's status is
+  Draft, Ready, Archived or Trash; only a Ready one can be published.
+- **Dragging into a Canvas group doesn't assign.** DALAA keeps the group the
+  teacher chose and asks "Assign it now?". If not, the row keeps the red line
+  "Not assigned yet. Students can't see it." and an Assign button.
+- **An assigned activity can't move back to "Not in Canvas yet"**, and the
+  list says so before the drop: delete its assignment in Canvas first. DALAA
+  never deletes from Canvas (D-041 still holds).
+- **Edit Activity copies Canvas's popup:** Name, Due at (date and time),
+  Points, More Options, Save. Activities added from Canvas (Deep Linking) keep
+  their dates read only, as now.
+- **Changing Points scales the rubric to whole points.** Each criterion is
+  scaled and rounded; what rounding leaves over goes to the largest criterion,
+  so the criteria always add up to the new total. The popup shows the new
+  criterion points before Save. With no criteria yet, Points can't be changed
+  ("Add rubric criteria first"). The tool does the scaling; the chassis only
+  asks for it.
+- **Archive and Trash are the teacher's.** Both show under the filter
+  (Status); neither is listed otherwise. Trashing says where the item went
+  ("Moved to Trash. Find it under Filters › Status › Trash for 30 days.").
+  After 30 days it falls back to the superuser restore of D-058.
+- **Tags belong to the teacher** and follow them to all their courses. A
+  switch on each course's Setup tab, "Share my tags with others who teach this
+  course", lets co-teachers and TAs see and edit them there. Kind, in Canvas or
+  not, published and status are worked out from the activity, never stored as
+  tags.
+- **The filter is a funnel beside Search**, opening sections of checkboxes:
+  choices in one section combine with OR, sections with AND. Chosen filters
+  show as removable chips with a count of matches.
+- **Disconnecting Canvas asks first**, saying what stops working.
+
+### D-062 · The Materials tab becomes a table like the new Canvas Files page, with folders, "who sees it", tags and a filter
+*2026-12-15, Dr. Sampson and Lucy, with D-061.*
+- **A table like Canvas Files:** a checkbox, Name, Type, Used in activities,
+  Last modified, Modified by, Status and Actions; sortable columns; bulk Move,
+  Tags and Trash for the ticked rows.
+- **Folders are the teacher's own** and stay in DALAA; they never appear in
+  Canvas Files. A read-only "From Canvas" folder lists the course's Canvas
+  pages and files.
+- **A material's status is who sees it:** students and the AI, or the AI
+  only. Hiding a reading from students is one click; showing an AI-only note
+  to students asks first. There is no separate publish switch.
+- **Draft means "added, not checked yet"** (the "Looks good" step).
+- **"Search only in [this folder]"**, a checkbox beside the filter, keeps
+  search and filters in the folder the teacher is in and the folders inside
+  it. Unticked, they look everywhere and show where each match lives.
+- **The Used-in filter has two choices,** "Used in an activity" and "Not used
+  yet"; it doesn't list activities one by one.
+- **Trash works as for activities** (D-061), and D-041's rule stays: a
+  material that a published activity uses can't be trashed.

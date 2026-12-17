@@ -66,6 +66,10 @@ describe("listCourseActivities", () => {
       graded: 1,
       assigned: false,
       canvasAssignmentId: null,
+      ltiResourceLinkId: null,
+      canvasGroupId: null,
+      archivedAt: null,
+      trashedAt: null,
       updatedAt: expect.any(Date),
       settings: {},
     });

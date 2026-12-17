@@ -4,13 +4,15 @@ import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/local-time";
 import { ReadingText } from "@/components/reading-text";
 import { SeenByPill } from "@/components/seen-by-pill";
+import { SubmitButton } from "@/components/submit-button";
 import { ButtonLink } from "@/components/ui";
 import { getMaterial, NAME_MAX } from "@/content/material";
-import { afterAddPath, materialReturnPath, reviewPath } from "@/content/return-path";
+import { materialReturnPath, reviewPath } from "@/content/return-path";
 import { SOURCE_LABEL } from "@/content/material-sources";
 import { PdfPages } from "@/content/pdf-pages";
 import { loadTaughtCourse } from "@/courses/load";
 import { db } from "@/db/client";
+import { markCheckedAction } from "../actions";
 import { MaterialEditor } from "./material-editor";
 
 export const metadata: Metadata = { title: "Material" };
@@ -33,7 +35,6 @@ export default async function MaterialPage({ params, searchParams }: PageProps<"
   const next = added ? materialReturnPath(q.next, course.id) : null;
   const here = added ? reviewPath(course.id, material.id, next) : `${base}/${material.id}`;
   const editHref = `${here}${added ? "&" : "?"}edit=1`;
-  const done = afterAddPath(next, course.id, { id: material.id, aiOnly: material.seenBy === "ai" });
   const live = material.usedIn.filter((a) => a.published);
   const text = <ReadingText text={material.body} />;
 
@@ -96,7 +97,14 @@ export default async function MaterialPage({ params, searchParams }: PageProps<"
             it came through right; Edit to fix anything{material.hasFile ? " in its text" : ""}.
             {q.named === "file" && !q.saved && " Its name comes from the file's name; Edit to give it a better one."}
           </p>
-          <ButtonLink href={done}>{next ? "Looks good, back to the activity" : "Looks good"}</ButtonLink>
+          {/* Marks it checked, no longer a draft (D-062), then goes on to where the teacher was. */}
+          <form action={markCheckedAction}>
+            <input type="hidden" name="courseId" value={course.id} />
+            <input type="hidden" name="id" value={material.id} />
+            <input type="hidden" name="seenBy" value={material.seenBy} />
+            {next && <input type="hidden" name="next" value={next} />}
+            <SubmitButton pendingLabel="Saving…">{next ? "Looks good, back to the activity" : "Looks good"}</SubmitButton>
+          </form>
         </div>
       )}
 

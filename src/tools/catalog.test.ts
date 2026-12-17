@@ -56,8 +56,11 @@ describe("tool registry", () => {
 });
 
 describe("activityListPath", () => {
-  it("goes back to the list the activity is in, not the one the tab opens on (feedback a5b82cc1)", () => {
-    expect(activityListPath("c1", { assigned: false })).toBe("/courses/c1?show=unassigned");
-    expect(activityListPath("c1", { assigned: true })).toBe("/courses/c1?show=assigned");
+  it("goes back to the activity's row, not the top of the tab (feedback a5b82cc1)", () => {
+    expect(activityListPath("c1", { id: "a1" })).toBe("/courses/c1#activity-a1");
+  });
+
+  it("without an activity, goes to where drafts wait", () => {
+    expect(activityListPath("c1")).toBe("/courses/c1#not-in-canvas");
   });
 });

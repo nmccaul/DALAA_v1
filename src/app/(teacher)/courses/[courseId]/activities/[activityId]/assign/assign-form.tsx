@@ -1,52 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useSyncExternalStore } from "react";
-import { localInputValue } from "@/components/time";
+import { useActionState } from "react";
+import { DateTimeField } from "@/components/date-time-field";
 import { Button, inputStyles } from "@/components/ui";
 import { assignAction, type AssignState } from "./actions";
-
-const noChange = () => () => {};
-
-/**
- * A date and time in the teacher's own zone, sent as an ISO string so the
- * server never guesses the zone. The visible field fills in after hydration
- * (the server can't know the zone).
- */
-function DateTimeField({ name, label, hint, initial }: { name: string; label: string; hint: string; initial: string | null }) {
-  const inBrowser = useSyncExternalStore(noChange, () => true, () => false);
-  const [iso, setIso] = useState(initial ?? "");
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={name} className="font-medium">
-        {label}
-      </label>
-      <input
-        key={String(inBrowser)}
-        id={name}
-        type="datetime-local"
-        defaultValue={inBrowser && initial ? localInputValue(new Date(initial)) : ""}
-        onChange={(e) => setIso(e.target.value ? new Date(e.target.value).toISOString() : "")}
-        aria-describedby={`${name}-hint`}
-        className={`${inputStyles} max-w-xs`}
-      />
-      <input type="hidden" name={name} value={iso} />
-      <p id={`${name}-hint`} className="text-sm text-muted">
-        {hint}
-      </p>
-    </div>
-  );
-}
 
 /**
  * The Assign form, or with `dueOnly` the due-date edit of something already
  * assigned. `groups` null: Canvas puts it in the course's first group.
+ * `groupId`: the group it was put in (Move to…), chosen to start with.
  */
 export function AssignForm({
   courseId,
   activityId,
   dueAt,
   groups,
+  groupId,
   dueOnly,
   connectHref,
 }: {
@@ -54,6 +24,7 @@ export function AssignForm({
   activityId: string;
   dueAt: string | null;
   groups: { id: number; name: string }[] | null;
+  groupId: number | null;
   dueOnly: boolean;
   connectHref: string;
 }) {
@@ -76,7 +47,7 @@ export function AssignForm({
               <label htmlFor="groupId" className="font-medium">
                 Assignment group in Canvas
               </label>
-              <select id="groupId" name="groupId" defaultValue={groups[0].id} className={`${inputStyles} max-w-xs`}>
+              <select id="groupId" name="groupId" defaultValue={groups.some((g) => g.id === groupId) ? groupId! : groups[0].id} className={`${inputStyles} max-w-xs`}>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -89,8 +60,10 @@ export function AssignForm({
           <label className="flex items-start gap-2">
             <input type="checkbox" name="publish" defaultChecked className="mt-1.5" />
             <span>
-              Students can see it in Canvas now
-              <span className="block text-sm text-muted">Leave this off to publish it later from Canvas.</span>
+              Students can see it now
+              <span className="block text-sm text-muted">
+                Leave this off to publish it later with the check on its row in Activities.
+              </span>
             </span>
           </label>
         </>

@@ -30,7 +30,8 @@ export default async function AddToCanvasPage({ params }: PageProps<"/courses/[c
   // Publishing the new assignment comes back here (src/lti/picker.ts).
   const create = <ActivityMenu courseId={course.id} picker={pending.id} align="left" />;
 
-  const published = (await listCourseActivities(db(), actor, course.id)).filter((a) => a.status === "published");
+  // Not what's in Trash: students couldn't open it (D-061).
+  const published = (await listCourseActivities(db(), actor, course.id)).filter((a) => a.status === "published" && !a.trashedAt);
   if (published.length === 0) {
     return (
       <EmptyState title="No published assignments yet" action={create}>

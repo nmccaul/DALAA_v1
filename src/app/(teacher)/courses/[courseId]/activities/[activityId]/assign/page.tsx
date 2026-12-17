@@ -57,6 +57,7 @@ export default async function AssignPage({ params }: PageProps<"/courses/[course
         activityId={activity.id}
         dueAt={setup.dueAt ? setup.dueAt.toISOString() : null}
         groups={setup.groups && setup.groups.map((g) => ({ id: g.id, name: g.name }))}
+        groupId={setup.groupId}
         dueOnly={dueOnly}
         connectHref={connectHref}
       />
@@ -75,7 +76,7 @@ export default async function AssignPage({ params }: PageProps<"/courses/[course
         <p className="text-muted">
           {dueOnly
             ? "DALAA changes it in Canvas too."
-            : "DALAA publishes it and adds it to Canvas Assignments, where students open it and where its grade goes."}
+            : "DALAA adds it to Canvas Assignments, where students open it and where its grade goes."}
         </p>
       </div>
       {body}

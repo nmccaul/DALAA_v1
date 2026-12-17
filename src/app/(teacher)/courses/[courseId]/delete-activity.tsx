@@ -7,22 +7,25 @@ import { deleteActivityAction } from "./actions";
  * trash icon) and on every setup wizard step (`label`, feedback 9689e37b).
  * The dialog says what deleting touches (`deleteFacts`); once students have
  * started, Delete waits for the teacher to tick that their work goes too.
- * Afterwards the teacher lands on the list it was in, with "Activity deleted."
+ * Afterwards the teacher lands on the Activities list, with "Activity deleted."
  */
 export function DeleteActivity({
   activity: a,
   label,
+  labelClassName,
 }: {
   activity: { id: string; title: string } & DeleteImpact;
   label?: string;
+  labelClassName?: string;
 }) {
   const { facts, mustTick } = deleteFacts(a);
   return (
     <ConfirmDelete
       action={deleteActivityAction}
-      fields={{ activityId: a.id, show: a.assigned ? "assigned" : "unassigned" }}
+      fields={{ activityId: a.id }}
       name={a.title}
       label={label}
+      labelClassName={labelClassName}
       mustTick={mustTick}
     >
       <ul className="flex list-disc flex-col gap-1.5 pl-5">

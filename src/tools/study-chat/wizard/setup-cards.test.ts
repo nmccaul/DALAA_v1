@@ -57,8 +57,7 @@ describe("setup steps", () => {
 
   it("\"Save and finish later\" is not a step: it goes to the course's drafts (feedback deea6853)", () => {
     expect(savedStepTarget("options", "later")).toBeNull();
-    expect(finishLaterPath("c1", { assigned: false })).toBe("/courses/c1?show=unassigned");
-    expect(finishLaterPath("c1", { assigned: true })).toBe("/courses/c1?show=assigned");
+    expect(finishLaterPath("c1", { id: "a1" })).toBe("/courses/c1#activity-a1");
   });
 
   it("keeps the course an activity was opened from through a step's saves (feedback 12b101b4)", () => {
@@ -67,10 +66,10 @@ describe("setup steps", () => {
     expect(savedStepRedirect(activity, "goal", "goto:review", null, "c2")).toBe("/courses/c1/activities/a1/setup/review?from=c2");
     // Save and finish later goes back to the other course's list, not the activity's own.
     expect(savedStepRedirect(activity, "options", "later", null, "c2")).toBe("/courses/c2?show=other");
-    expect(finishLaterPath("c1", { assigned: true }, "c2")).toBe("/courses/c2?show=other");
+    expect(finishLaterPath("c1", { id: "a1" }, "c2")).toBe("/courses/c2?show=other");
     // Without one, as before; a plain save stays on the step.
     expect(savedStepRedirect(activity, "scenario", "next", null, null)).toBe("/courses/c1/activities/a1/setup/grading");
-    expect(savedStepRedirect({ ...activity, assigned: true }, "options", "later", null, null)).toBe("/courses/c1?show=assigned");
+    expect(savedStepRedirect(activity, "options", "later", null, null)).toBe("/courses/c1#activity-a1");
     expect(savedStepRedirect(activity, "options", "save", null, "c2")).toBeNull();
   });
 

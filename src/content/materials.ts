@@ -24,6 +24,16 @@ export type Material = {
   seenBy: "students" | "ai";
   /** When it was last edited on its page, or added. */
   createdAt: Date;
+  /** Who last edited it, or added it. */
+  modifiedBy: string;
+  /** Its folder (D-062); null at the course's top level. */
+  folderId: string | null;
+  /** Added on the Materials tab and not checked yet ("Looks good", D-062). */
+  draft: boolean;
+  /** When it went to Trash; null when it isn't there. */
+  trashedAt: Date | null;
+  /** A reading whose PDF students see as pages. */
+  hasFile: boolean;
   /** The activities that use it; `published` ones students can already open. */
   usedIn: { id: string; title: string; published: boolean }[];
 };
@@ -33,15 +43,19 @@ export async function listCourseMaterials(db: Db, actor: Actor, courseId: string
   if (!(await getTaughtCourse(db, actor, courseId))) return [];
   return db.query<Material>(
     `select m.id, m.name, m.source, m.source_url as url, m.seen_by as "seenBy", coalesce(m.updated_at, m.created_at) as "createdAt",
+            u.display_name as "modifiedBy", m.folder_id as "folderId",
+            m.checked_at is null as draft, m.trashed_at as "trashedAt", m.has_file as "hasFile",
             coalesce((select json_agg(json_build_object('id', a.id, 'title', a.title, 'published', a.status = 'published') order by a.title)
                         from activities a
                        where a.course_id = m.course_id
                          and exists (select 1 from activity_materials am
                                       where am.activity_id = a.id
                                         and (case m.seen_by when 'students' then am.content_id else am.guide_id end) = m.id)), '[]') as "usedIn"
-       from (select id, course_id, name, source, source_url, created_at, updated_at, 'students' as seen_by from course_content
+       from (select id, course_id, name, source, source_url, created_at, updated_at, coalesce(updated_by, created_by) as modified_by, folder_id, checked_at, trashed_at,
+                    exists (select 1 from content_files f where f.content_id = course_content.id) as has_file, 'students' as seen_by from course_content
              union all
-             select id, course_id, name, source, source_url, created_at, updated_at, 'ai' from course_guides) m
+             select id, course_id, name, source, source_url, created_at, updated_at, coalesce(updated_by, created_by), folder_id, checked_at, trashed_at, false, 'ai' from course_guides) m
+       join users u on u.id = m.modified_by
       where m.course_id = $1
       order by m.created_at desc, m.name`,
     [courseId],
@@ -58,6 +72,16 @@ export type MaterialRow = {
   seenBy: Material["seenBy"] | "canvas";
   usedIn: Material["usedIn"];
   date: Date;
+  /** Who last edited the saved material; null for a Canvas item, which Canvas keeps. */
+  modifiedBy: string | null;
+  /** The saved material's folder; null at the top level, and for a Canvas item, which lists under "From Canvas". */
+  folderId: string | null;
+  /** A saved material not checked yet; a Canvas item never is. */
+  draft: boolean;
+  /** When the saved material went to Trash; null when it isn't there, and for a Canvas item. */
+  trashedAt: Date | null;
+  /** A saved reading whose PDF students see as pages. */
+  hasFile: boolean;
   url: string | null;
   /** The saved material's id (with `seenBy`, which table); null for a Canvas item nothing has saved yet. */
   savedId: string | null;
@@ -75,12 +99,12 @@ export function mergeMaterials(saved: Material[], canvas: CanvasContentList | nu
   const fromCanvas = new Map<string, MaterialRow>();
   if (canvas) {
     for (const p of canvas.pages) {
-      const row: MaterialRow = { key: `page-${p.page_id}`, name: p.title, source: "canvas-page", seenBy: "canvas", usedIn: [], date: new Date(p.updated_at), url: null, savedId: null, canvas: { kind: "page", url: p.url } };
+      const row: MaterialRow = { key: `page-${p.page_id}`, name: p.title, source: "canvas-page", seenBy: "canvas", usedIn: [], date: new Date(p.updated_at), modifiedBy: null, folderId: null, draft: false, trashedAt: null, hasFile: false, url: null, savedId: null, canvas: { kind: "page", url: p.url } };
       fromCanvas.set(`canvas-page:${p.title}`, row);
       rows.push(row);
     }
     for (const f of canvas.files) {
-      const row: MaterialRow = { key: `file-${f.id}`, name: titleFromFileName(f.display_name), source: "canvas-file", seenBy: "canvas", usedIn: [], date: new Date(f.updated_at), url: null, savedId: null, canvas: { kind: "file", id: f.id } };
+      const row: MaterialRow = { key: `file-${f.id}`, name: titleFromFileName(f.display_name), source: "canvas-file", seenBy: "canvas", usedIn: [], date: new Date(f.updated_at), modifiedBy: null, folderId: null, draft: false, trashedAt: null, hasFile: false, url: null, savedId: null, canvas: { kind: "file", id: f.id } };
       // Saved before 2026-11-27 under the file's own name; since then under the tidied one (read.ts).
       for (const name of [f.display_name, f.filename, titleFromFileName(f.display_name), titleFromFileName(f.filename)]) {
         fromCanvas.set(`canvas-file:${name}`, row);
@@ -89,13 +113,15 @@ export function mergeMaterials(saved: Material[], canvas: CanvasContentList | nu
     }
   }
   for (const m of saved) {
-    const match = m.seenBy === "students" ? fromCanvas.get(`${m.source}:${m.name}`) : undefined;
+    // One in Trash lists on its own, where it can be restored, and leaves its Canvas item as it is.
+    const match = m.seenBy === "students" && !m.trashedAt ? fromCanvas.get(`${m.source}:${m.name}`) : undefined;
     if (match) {
       match.seenBy = "students";
       match.savedId ??= m.id;
+      match.hasFile ||= m.hasFile;
       match.usedIn = [...match.usedIn, ...m.usedIn.filter((a) => !match.usedIn.some((b) => b.id === a.id))];
     } else {
-      rows.push({ key: `${m.seenBy}-${m.id}`, name: m.name, source: m.source, seenBy: m.seenBy, usedIn: m.usedIn, date: m.createdAt, url: m.url, savedId: m.id, canvas: null });
+      rows.push({ key: `${m.seenBy}-${m.id}`, name: m.name, source: m.source, seenBy: m.seenBy, usedIn: m.usedIn, date: m.createdAt, modifiedBy: m.modifiedBy, folderId: m.folderId, draft: m.draft, trashedAt: m.trashedAt, hasFile: m.hasFile, url: m.url, savedId: m.id, canvas: null });
     }
   }
   return rows.sort((a, b) => b.date.getTime() - a.date.getTime() || a.name.localeCompare(b.name));
@@ -113,12 +139,14 @@ export const CANVAS_PROBLEM: Record<CourseContentProblem, string> = {
 /**
  * Every row a course's materials list shows: saved materials and, when the
  * teacher's Canvas connection can reach it, the Canvas course's Pages and
- * Files. `canvas` says why Canvas items are missing, if they are.
+ * Files. `canvas` says why Canvas items are missing, if they are. What's in
+ * Trash is left out unless `withTrash` (the Materials tab, D-062).
  */
 export async function loadMaterialRows(
   db: Db,
   actor: Actor,
   courseId: string,
+  { withTrash = false }: { withTrash?: boolean } = {},
 ): Promise<{ rows: MaterialRow[]; canvas: "connected" | "not-connected" | CourseContentProblem }> {
   const teacherCanvas = await clientFor(db, actor).catch((e) => {
     if (e instanceof VaultError) return null;
@@ -129,7 +157,7 @@ export async function loadMaterialRows(
     teacherCanvas ? listCourseCanvasContent(db, actor, teacherCanvas, courseId) : null,
   ]);
   return {
-    rows: mergeMaterials(saved, listed?.ok ? listed.list : null),
+    rows: mergeMaterials(withTrash ? saved : saved.filter((m) => !m.trashedAt), listed?.ok ? listed.list : null),
     canvas: !listed ? "not-connected" : listed.ok ? "connected" : listed.reason,
   };
 }

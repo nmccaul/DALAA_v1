@@ -9,6 +9,7 @@ import {
   coursesTaughtBy,
   coursesVisibleTo,
   or,
+  tagsVisibleIn,
   type Actor,
   type Scope,
 } from "./scope";
@@ -134,6 +135,15 @@ describe("course scopes against Postgres", () => {
   it("keeps parameters right when composed with another filter", async () => {
     const term: Scope = { text: "c.term = $1", values: ["Winter 2027"] };
     expect(await run(and(term, coursesTaughtBy(actor("profb", true))))).toEqual(["B 200"]);
+  });
+});
+
+describe("tagsVisibleIn", () => {
+  it("matches nothing for someone who isn't staff, and keeps its `and`s inside when composed", () => {
+    expect(tagsVisibleIn({ ...bareActor("s"), isStaff: false }, "c1")).toEqual(MATCH_NOTHING);
+    const composed = and({ text: "a.course_id = $1", values: ["c1"] }, tagsVisibleIn(bareActor("u1"), "c1"));
+    expect(composed.values).toEqual(["c1", "u1", "c1"]);
+    expect(composed.text).toMatch(/^\(a\.course_id = \$1\) and \(\(t\.owner_id = \$2 or exists [\s\S]*s\.course_id = \$3 [\s\S]* and cm\.status = 'active'\)\)\)$/);
   });
 });
 

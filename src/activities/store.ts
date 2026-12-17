@@ -36,6 +36,9 @@ export type TaughtActivity = {
   setupStep: string | null;
 };
 
+/** SQL for "students can open this activity (alias `a`)": published, and not in Trash (D-061). The one definition. */
+export const OPEN_TO_STUDENTS_SQL = "(a.status = 'published' and a.trashed_at is null)";
+
 /** SQL for "this activity (alias `a`) is in Canvas Assignments". The one definition. */
 export const ASSIGNED_SQL = "(a.lti_resource_link_id is not null or a.canvas_assignment_id is not null)";
 

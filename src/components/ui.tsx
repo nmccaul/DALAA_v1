@@ -17,6 +17,9 @@ export const buttonStyles = {
   danger: `${base} border-danger bg-danger text-white hover:bg-danger/90`,
 } as const;
 
+/** How every item in a row's ⋮ menu (`row-menu.tsx`) looks: links, buttons and forms' buttons alike. */
+export const rowMenuItem = "block w-full px-4 py-2.5 text-left text-base text-text hover:bg-subtle";
+
 /** A clicked button while its form is sent: one look for every variant, so the click visibly landed. */
 export const pendingButtonStyles = `${shape} cursor-progress border-accent bg-accent-soft text-accent-text`;
 

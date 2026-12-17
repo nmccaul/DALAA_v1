@@ -14,6 +14,7 @@
  */
 
 import { activityReadings } from "@/activities/materials";
+import { OPEN_TO_STUDENTS_SQL } from "@/activities/store";
 import { canvasCourseUrl } from "@/canvas/institution";
 import { and, coursesTakenBy, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
@@ -55,10 +56,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTEMPT_COLUMNS = `id, activity_id as "activityId", status, ended_by as "endedBy",
   started_at as "startedAt", completed_at as "completedAt"`;
 
-/** A published activity, for an active student of its course; null for anyone else, a draft, or a made-up id. */
+/** A published activity, for an active student of its course; null for anyone else, a draft, one in Trash, or a made-up id. */
 export async function getTakenActivity(db: Db, actor: Actor, activityId: string): Promise<TakenActivity | null> {
   if (!UUID.test(activityId)) return null;
-  const where = and({ text: "a.id = $1 and a.status = 'published'", values: [activityId] }, coursesTakenBy(actor, "c"));
+  const where = and({ text: `a.id = $1 and ${OPEN_TO_STUDENTS_SQL}`, values: [activityId] }, coursesTakenBy(actor, "c"));
   const [row] = await db.query<
     Omit<TakenActivity, "readings" | "canvasCourseUrl"> & { canvasCourseId: string | null }
   >(

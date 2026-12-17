@@ -11,6 +11,7 @@ import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { MAX_CHARS } from "./read";
 import type { MaterialSource } from "./material-sources";
+import { MATERIAL_TABLE } from "./tables";
 
 export const NAME_MAX = 200;
 
@@ -30,13 +31,12 @@ export type MaterialPage = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const TABLE = { students: { table: "course_content", column: "content_id" }, ai: { table: "course_guides", column: "guide_id" } } as const;
 
 /** The material, or NULL for one that isn't there or a course the actor doesn't teach. */
 export async function getMaterial(db: Db, actor: Actor, courseId: string, id: string): Promise<MaterialPage | null> {
   if (!UUID.test(id) || !(await getTaughtCourse(db, actor, courseId))) return null;
   for (const seenBy of ["students", "ai"] as const) {
-    const { table, column } = TABLE[seenBy];
+    const { table, column } = MATERIAL_TABLE[seenBy];
     const [row] = await db.query<MaterialPage>(
       `select m.id, '${seenBy}' as "seenBy", m.name, m.body, m.source, m.source_url as url,
               m.created_at as "createdAt", m.updated_at as "updatedAt",
@@ -74,6 +74,11 @@ export async function updateMaterial(
   if (body.length > MAX_CHARS) {
     return { ok: false, reason: `That's ${body.length.toLocaleString("en-US")} characters; the limit is ${MAX_CHARS.toLocaleString("en-US")} (about 40 pages).` };
   }
-  await db.query(`update ${TABLE[material.seenBy].table} set name = $2, body = $3, updated_at = now() where id = $1`, [id, name, body]);
+  await db.query(`update ${MATERIAL_TABLE[material.seenBy].table} set name = $2, body = $3, updated_at = now(), updated_by = $4 where id = $1`, [
+    id,
+    name,
+    body,
+    actor.userId,
+  ]);
   return { ok: true };
 }

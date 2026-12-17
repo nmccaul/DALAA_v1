@@ -14,6 +14,13 @@ export type SavedContent = { id: string; source: string; name: string; body: str
 export type SaveResult = { ok: true; content: SavedContent } | { ok: false; reason: string };
 
 /**
+ * How a material is saved. `draft`: added on the Materials tab, where it
+ * opens to be checked; it stays a draft until the teacher says "Looks good"
+ * (D-062). Saved anywhere else, it's checked already.
+ */
+export type SaveOptions = { draft?: boolean };
+
+/**
  * Reads the input and saves it to the course. `creationKey` is client-generated:
  * a retry with the same key returns the first save instead of a second copy.
  */
@@ -23,8 +30,9 @@ export async function saveContent(
   courseId: string,
   creationKey: string,
   input: ContentInput,
+  options: SaveOptions = {},
 ): Promise<SaveResult> {
-  return saveTo(db, "course_content", actor, courseId, creationKey, input);
+  return saveTo(db, "course_content", actor, courseId, creationKey, input, options);
 }
 
 /**
@@ -38,6 +46,7 @@ export async function saveTo(
   courseId: string,
   creationKey: string,
   input: ContentInput,
+  options: SaveOptions = {},
 ): Promise<SaveResult> {
   if (!(await getTaughtCourse(db, actor, courseId))) return { ok: false, reason: notTeachingReason(actor) };
 
@@ -45,11 +54,11 @@ export async function saveTo(
   if (!read.ok) return read;
 
   const [inserted] = await db.query<SavedContent>(
-    `insert into ${table} (course_id, source, name, body, creation_key, created_by, source_url)
-     values ($1, $2, $3, $4, $5, $6, $7)
+    `insert into ${table} (course_id, source, name, body, creation_key, created_by, source_url, checked_at)
+     values ($1, $2, $3, $4, $5, $6, $7, case when $8 then null else now() end)
      on conflict (creation_key) do nothing
      returning id, source, name, body`,
-    [courseId, read.source, read.name, read.body, creationKey, actor.userId, read.url ?? null],
+    [courseId, read.source, read.name, read.body, creationKey, actor.userId, read.url ?? null, options.draft ?? false],
   );
   if (inserted) {
     // Only readings keep their file: students never see an AI-only note.
@@ -115,8 +124,8 @@ export async function copyTo(
       continue;
     }
     const [inserted] = await db.query<{ id: string }>(
-      `insert into ${table} (course_id, source, name, body, creation_key, created_by, source_url)
-       select $3, source, name, body, gen_random_uuid(), $4, source_url from ${table} where id = $1 and course_id = $2
+      `insert into ${table} (course_id, source, name, body, creation_key, created_by, source_url, checked_at)
+       select $3, source, name, body, gen_random_uuid(), $4, source_url, checked_at from ${table} where id = $1 and course_id = $2
        returning id`,
       [id, fromCourseId, toCourseId, actor.userId],
     );

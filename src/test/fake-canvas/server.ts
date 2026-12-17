@@ -14,9 +14,11 @@
 import { canvasClient, type CanvasAssignment, type CanvasClient } from "@/canvas/client";
 import {
   PRACTICE_ASSIGNMENT_GROUPS,
+  PRACTICE_ASSIGNMENTS,
   PRACTICE_COURSES,
   PRACTICE_ENROLLMENTS,
   PRACTICE_FILES,
+  PRACTICE_MODULES,
   PRACTICE_PAGES,
   PRACTICE_SECTIONS,
   PRACTICE_TEACHER,
@@ -31,8 +33,11 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 const canvasError = (status: number, message: string, headers: Record<string, string> = {}) =>
   json({ errors: [{ message }] }, status, headers);
 
-/** Assignments made through practice Canvas, keyed by course id. In memory only. */
-const assignments = new Map<number, CanvasAssignment[]>();
+/** Assignments made through practice Canvas, keyed by course id, after those already there. In memory only. */
+const assignments = new Map<number, CanvasAssignment[]>([...PRACTICE_ASSIGNMENTS].map(([id, list]) => [id, [...list]]));
+
+/** Canvas lists a module's items inline only up to a limit; past it, `items` is left out. */
+const INLINE_MODULE_ITEMS = 3;
 let nextAssignmentId = 30_000;
 
 export async function practiceCanvas(request: Request): Promise<Response> {
@@ -60,8 +65,33 @@ export async function practiceCanvas(request: Request): Promise<Response> {
   if (request.method !== "GET") return canvasError(405, "Practice Canvas only writes assignments.");
 
   if ((match = path.match(/^\/api\/v1\/courses\/(\d+)\/assignment_groups$/))) {
-    const groups = PRACTICE_ASSIGNMENT_GROUPS.get(Number(match[1]));
-    return groups ? paginate(url, groups) : notFound();
+    const courseId = Number(match[1]);
+    const groups = PRACTICE_ASSIGNMENT_GROUPS.get(courseId);
+    if (!groups) return notFound();
+    if (!url.searchParams.getAll("include[]").includes("assignments")) return paginate(url, groups);
+    const list = assignments.get(courseId) ?? [];
+    // Like Canvas, each with its place in its group, from 1.
+    return paginate(
+      url,
+      groups.map((g) => ({ ...g, assignments: list.filter((a) => a.assignment_group_id === g.id).map((a, i) => ({ ...a, position: i + 1 })) })),
+    );
+  }
+  if ((match = path.match(/^\/api\/v1\/courses\/(\d+)$/))) {
+    const course = PRACTICE_COURSES.find((c) => c.id === Number(match![1]));
+    return course ? json(course) : notFound();
+  }
+  if ((match = path.match(/^\/api\/v1\/courses\/(\d+)\/modules$/))) {
+    const courseId = Number(match[1]);
+    if (!PRACTICE_COURSES.some((c) => c.id === courseId)) return notFound();
+    const withItems = url.searchParams.getAll("include[]").includes("items");
+    const modules = (PRACTICE_MODULES.get(courseId) ?? []).map(({ items, ...m }) =>
+      withItems && items && items.length <= INLINE_MODULE_ITEMS ? { ...m, items } : m,
+    );
+    return paginate(url, modules);
+  }
+  if ((match = path.match(/^\/api\/v1\/courses\/(\d+)\/modules\/(\d+)\/items$/))) {
+    const found = (PRACTICE_MODULES.get(Number(match[1])) ?? []).find((m) => m.id === Number(match![2]));
+    return found ? paginate(url, found.items ?? []) : notFound();
   }
   if (path === "/api/v1/users/self") return json(PRACTICE_TEACHER);
   if (path === "/api/v1/courses") return paginate(url, PRACTICE_COURSES);
@@ -124,6 +154,7 @@ function invalid(courseId: number, a: AssignmentFields): Response | null {
     const v = a[key];
     if (key in a && v !== null && (typeof v !== "string" || Number.isNaN(Date.parse(v)))) return canvasError(400, `${key} is invalid`);
   }
+  if ("position" in a && (typeof a.position !== "number" || !Number.isInteger(a.position))) return canvasError(400, "position is invalid");
   if ("assignment_group_id" in a && !PRACTICE_ASSIGNMENT_GROUPS.get(courseId)?.some((g) => g.id === a.assignment_group_id))
     return canvasError(400, "assignment_group_id is invalid");
   return null;
@@ -178,8 +209,14 @@ function updateAssignment(courseId: number, id: number, body: unknown): Response
   if (!a) return canvasError(400, "assignment is required");
   const error = invalid(courseId, a);
   if (error) return error;
-  list[at] = applyFields(list[at], a);
-  return json(list[at]);
+  const moved = applyFields(list[at], a);
+  list.splice(at, 1);
+  // Like Canvas: `position` is its place in its (new) group, from 1; the rest move down.
+  const group = list.filter((x) => x.assignment_group_id === moved.assignment_group_id);
+  const place = typeof a.position === "number" ? Math.min(Math.max(Math.trunc(a.position), 1), group.length + 1) : null;
+  const before = place === null ? null : group[place - 1];
+  list.splice(before ? list.indexOf(before) : place === null ? at : list.length, 0, moved);
+  return json(moved);
 }
 
 /** A file as the API lists it: with a verifier download link, like Canvas. */

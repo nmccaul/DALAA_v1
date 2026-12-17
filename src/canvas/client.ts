@@ -37,6 +37,8 @@ export type CanvasCourse = {
   course_code: string;
   term?: { name: string; start_at: string | null; end_at: string | null } | null;
   total_students?: number;
+  /** Whether the gradebook weights assignment groups (their `group_weight`). */
+  apply_assignment_group_weights?: boolean;
 };
 
 export type CanvasSection = {
@@ -85,7 +87,21 @@ export type CanvasFile = {
   updated_at: string;
 };
 
-export type CanvasAssignmentGroup = { id: number; name: string; position: number };
+export type CanvasAssignmentGroup = {
+  id: number;
+  name: string;
+  position: number;
+  /** Percent of the grade, when the course weights its groups. */
+  group_weight?: number;
+  /** With `include[]=assignments`: the group's assignments, in Canvas's order. */
+  assignments?: CanvasAssignment[];
+};
+
+/** A module item as Canvas returns it; an assignment's `content_id` is the assignment id. */
+export type CanvasModuleItem = { id: number; title: string; type: string; content_id?: number };
+
+/** A module; `items` is left out when the module has too many, so they're read on their own. */
+export type CanvasModule = { id: number; name: string; position: number; items_count: number; items?: CanvasModuleItem[] };
 
 /** An assignment as Canvas returns it (the fields DALAA reads). */
 export type CanvasAssignment = {
@@ -95,11 +111,26 @@ export type CanvasAssignment = {
   due_at: string | null;
   lock_at: string | null;
   assignment_group_id: number;
+  /** Its place in its assignment group, as Canvas Assignments orders it. */
+  position?: number;
   published: boolean;
   submission_types: string[];
   html_url: string;
-  external_tool_tag_attributes?: { url: string; new_tab: boolean } | null;
+  /** `resource_link_id`: the LTI resource link Canvas launches it with (D-061: matched to activities linked from Canvas). */
+  external_tool_tag_attributes?: { url: string; new_tab: boolean; resource_link_id?: string } | null;
 };
+
+/**
+ * A group's assignments in Canvas's order: by `position` where Canvas sends
+ * it, else as listed. Canvas doesn't promise the order `include[]=assignments`
+ * lists them in, and dragging places an activity by this order.
+ */
+export function inCanvasOrder(assignments: readonly CanvasAssignment[]): CanvasAssignment[] {
+  return assignments
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => (x.a.position ?? x.i) - (y.a.position ?? y.i) || x.i - y.i)
+    .map((x) => x.a);
+}
 
 /**
  * An external-tool assignment that launches an activity. On update, a field
@@ -113,6 +144,8 @@ export type AssignmentInput = {
   lockAt: Date | null;
   /** Canvas's default group when left out. */
   groupId?: number;
+  /** Its place in its group, from 1; Canvas moves the others down (D-061: dragging in the list). */
+  position?: number;
   published: boolean;
   /** The LTI launch URL for the activity (`<APP_URL>/api/lti/launch?activity_id=<uuid>`). */
   launchUrl: string;
@@ -126,6 +159,7 @@ export function assignmentBody(input: Partial<AssignmentInput>): { assignment: R
   if (input.dueAt !== undefined) a.due_at = input.dueAt?.toISOString() ?? null;
   if (input.lockAt !== undefined) a.lock_at = input.lockAt?.toISOString() ?? null;
   if (input.groupId !== undefined) a.assignment_group_id = input.groupId;
+  if (input.position !== undefined) a.position = input.position;
   if (input.published !== undefined) a.published = input.published;
   if (input.launchUrl !== undefined) {
     a.submission_types = ["external_tool"];
@@ -381,6 +415,20 @@ export function canvasClient(config: CanvasConfig) {
 
     assignmentGroups: (courseId: number) =>
       getAll<CanvasAssignmentGroup>(`/api/v1/courses/${courseId}/assignment_groups`),
+
+    /** The course, for whether its gradebook weights assignment groups. */
+    course: (courseId: number) => getOne<CanvasCourse>(`/api/v1/courses/${courseId}`),
+
+    /** The assignment groups with their assignments, as Canvas Assignments lists them (D-061). */
+    assignmentGroupsWithAssignments: (courseId: number) =>
+      getAll<CanvasAssignmentGroup>(`/api/v1/courses/${courseId}/assignment_groups?include[]=assignments`),
+
+    /** The modules, with their items where Canvas includes them. */
+    modules: (courseId: number) => getAll<CanvasModule>(`/api/v1/courses/${courseId}/modules?include[]=items`),
+
+    /** A module's items, for a module Canvas listed without them. */
+    moduleItems: (courseId: number, moduleId: number) =>
+      getAll<CanvasModuleItem>(`/api/v1/courses/${courseId}/modules/${moduleId}/items`),
 
     /** Makes an external-tool assignment. Resolves only once Canvas returns the new assignment. */
     createAssignment: (courseId: number, input: AssignmentInput) =>
