@@ -107,7 +107,14 @@ export async function listReports(db: Db, actor: Actor): Promise<ReportSummary[]
   );
 }
 
-export type ReportDetail = ReportSummary & { context: ReportContext; appCommit: string | null; fix: Fix | null };
+export type ReportDetail = ReportSummary & {
+  context: ReportContext;
+  appCommit: string | null;
+  fix: Fix | null;
+  /** The report this one was combined into (fixes.ts `combineReports`), and the ones combined into it. */
+  combinedInto: string | null;
+  combinedHere: string[];
+};
 
 /** One report with its captured context and what the bug loop did about it, or NULL when it's not there or not the actor's to read. */
 export async function getReport(db: Db, actor: Actor, id: string): Promise<ReportDetail | null> {
@@ -115,7 +122,8 @@ export async function getReport(db: Db, actor: Actor, id: string): Promise<Repor
   const [row] = await db.query<ReportDetail>(
     `select f.id, f.kind, f.note, f.url, f.status, f.priority, u.display_name as reporter, f.fixed_commit as "fixedCommit",
             f.screenshot is not null as "hasScreenshot", f.created_at as "createdAt", f.reporter_fixed_at as "reporterFixedAt",
-            f.context, f.app_commit as "appCommit",
+            f.context, f.app_commit as "appCommit", f.combined_into as "combinedInto",
+            array(select c.id::text from feedback_reports c where c.combined_into = f.id order by c.created_at) as "combinedHere",
             case when x.report_id is null then null else json_build_object(
               'status', x.status, 'branch', x.branch, 'prUrl', x.pr_url, 'note', x.note, 'commit', x.commit_sha
             ) end as fix
@@ -141,8 +149,9 @@ export async function getScreenshot(db: Db, actor: Actor, id: string): Promise<{
 }
 
 /**
- * Marks a report resolved, with the short SHA of the fix when there was one.
- * Admin only; resolving twice keeps the first time and commit.
+ * Marks a report resolved, with the short SHA of the fix when there was one,
+ * and the open reports combined into it with it. Admin only; resolving twice
+ * keeps the first time and commit.
  */
 export async function resolveReport(db: Db, actor: Actor, id: string, fixedCommit: string | null): Promise<boolean> {
   const commit = fixedCommit?.trim().toLowerCase() || null;
@@ -156,7 +165,14 @@ export async function resolveReport(db: Db, actor: Actor, id: string, fixedCommi
       returning f.id`,
     [...scope.values, id, commit],
   );
-  return rows.length === 1;
+  if (rows.length !== 1) return false;
+  await db.query(
+    `update feedback_reports f
+        set status = 'resolved', resolved_at = now(), fixed_commit = $${n + 2}
+      where f.combined_into::text = $${n + 1} and f.status = 'open' and (${scope.text})`,
+    [...scope.values, id, commit],
+  );
+  return true;
 }
 
 /** Changes a report's priority (D-042). Admin only; NULL clears it. */

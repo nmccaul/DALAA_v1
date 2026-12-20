@@ -44,18 +44,23 @@ export async function findReport(db: Db, idOrPrefix: string): Promise<{ id: stri
   return { problem: rows.length ? `More than one report starts with ${prefix}; give more of the id.` : `No report starts with ${prefix}.` };
 }
 
-export type OpenReport = { id: string; kind: Kind; priority: Priority | null; note: string; url: string; createdAt: Date; fixStatus: FixStatus | null };
+export type OpenReport = {
+  id: string; kind: Kind; priority: Priority | null; note: string; url: string; createdAt: Date; fixStatus: FixStatus | null;
+  /** How many open reports were combined into this one (combineReports). */
+  combined: number;
+};
 
 /**
- * Reports still waiting on the loop: open, and either untouched or only
- * claimed (`in_progress`). Urgent first, then Soon, Can wait and unset (D-042); within each, bugs and confusing pages before ideas, oldest first.
+ * Reports still waiting on the loop: open, not combined into another, and
+ * either untouched or only claimed (`in_progress`). Urgent first, then Soon, Can wait and unset (D-042); within each, bugs and confusing pages before ideas, oldest first.
  */
 export async function openReports(db: Db): Promise<OpenReport[]> {
   return db.query<OpenReport>(
-    `select f.id, f.kind, f.priority, f.note, f.url, f.created_at as "createdAt", x.status as "fixStatus"
+    `select f.id, f.kind, f.priority, f.note, f.url, f.created_at as "createdAt", x.status as "fixStatus",
+            (select count(*)::int from feedback_reports c where c.combined_into = f.id and c.status = 'open') as combined
        from feedback_reports f
        left join feedback_fixes x on x.report_id = f.id
-      where f.status = 'open' and (x.status is null or x.status = 'in_progress')
+      where f.status = 'open' and f.combined_into is null and (x.status is null or x.status = 'in_progress')
       order by coalesce(f.priority, 'p3'), f.kind = 'idea', f.created_at, f.id`,
   );
 }
@@ -75,11 +80,12 @@ function path(url: string): string {
   }
 }
 
-/** One line per report: short id, priority, kind, age, page path, the start of the note, and a claim if there is one. */
+/** One line per report: short id, priority, kind, age, page path, the start of the note (and how many were combined into it), and a claim if there is one. */
 export function listLine(r: OpenReport, now = new Date()): string {
   const note = r.note.replace(/\s+/g, " ").trim();
   const start = note.length > 80 ? `${note.slice(0, 79)}…` : note;
-  return [r.id.slice(0, 8), r.priority ?? "-", r.kind, age(r.createdAt, now), path(r.url), start, r.fixStatus ?? ""].join("\t").trimEnd();
+  const similar = r.combined ? ` [+${r.combined} similar]` : "";
+  return [r.id.slice(0, 8), r.priority ?? "-", r.kind, age(r.createdAt, now), path(r.url), start + similar, r.fixStatus ?? ""].join("\t").trimEnd();
 }
 
 export async function getFix(db: Db, reportId: string): Promise<Fix | null> {
@@ -149,7 +155,13 @@ export async function resolveFixed(db: Db, reportId: string, sha: string): Promi
       [reportId, commit],
     );
     if (resolved.length === 0) return { ok: false, problem: "That report isn't open." };
-    await recordFix(tx, reportId, { status: "fixed", commit });
+    // Reports combined into this one asked for the same thing: they're fixed by it too.
+    const alsoFixed = await tx.query<{ id: string }>(
+      `update feedback_reports set status = 'resolved', resolved_at = now(), fixed_commit = $2
+        where combined_into = $1 and status = 'open' returning id`,
+      [reportId, commit],
+    );
+    for (const r of [{ id: reportId }, ...alsoFixed]) await recordFix(tx, r.id, { status: "fixed", commit });
     return { ok: true };
   });
 }
@@ -159,4 +171,30 @@ export async function setPriority(db: Db, reportId: string, priority: string): P
   if (priority !== "none" && !isPriority(priority)) return false;
   const rows = await db.query("update feedback_reports set priority = $2 where id = $1 returning id", [reportId, priority === "none" ? null : priority]);
   return rows.length === 1;
+}
+
+/**
+ * Combines `otherId` into `keepId`: they ask for the same thing, so `keepId`
+ * tracks both. The other leaves the loop's list (openReports), its sender
+ * sees it's tracked with a similar report (mine.ts), and resolving `keepId`
+ * resolves it too. Reports already combined into `otherId` move to `keepId`,
+ * so a chain is never more than one step. Both must be open, and `keepId`
+ * must stand on its own.
+ */
+export async function combineReports(db: Db, keepId: string, otherId: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  if (keepId === otherId) return { ok: false, problem: "A report can't be combined into itself." };
+  return db.transaction(async (tx) => {
+    const rows = await tx.query<{ id: string; status: string; combined_into: string | null }>(
+      "select id, status, combined_into from feedback_reports where id in ($1, $2) for update",
+      [keepId, otherId],
+    );
+    const keep = rows.find((r) => r.id === keepId);
+    const other = rows.find((r) => r.id === otherId);
+    if (!keep || !other) return { ok: false, problem: "No such report." };
+    if (keep.status !== "open" || other.status !== "open") return { ok: false, problem: "Both reports must be open." };
+    if (keep.combined_into !== null) return { ok: false, problem: `The one to keep is itself combined into ${keep.combined_into.slice(0, 8)}; keep that one.` };
+    await tx.query("update feedback_reports set combined_into = $1 where combined_into = $2", [keepId, otherId]);
+    await tx.query("update feedback_reports set combined_into = $1 where id = $2", [keepId, otherId]);
+    return { ok: true };
+  });
 }

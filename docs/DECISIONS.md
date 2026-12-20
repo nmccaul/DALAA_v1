@@ -283,6 +283,13 @@ only an env change.
 4. The loop reads production's reports, so `list` and `show` run in a read-only
    transaction, and the writes touch only `feedback_fixes` and the report's
    resolve columns. No SQL by hand against production.
+5. *2026-12-20, Nathan.* `/condense-feedback` (`.claude/skills/condense-feedback/`)
+   tidies the open list: it resolves reports that shipped work already
+   answers, with the merge SHA, and combines two that ask for the same thing
+   (`npm run feedback -- combine <keep> <other>`, the `combined_into` column).
+   A combined report leaves the loop's list, its sender reads "Tracked with a
+   similar report", and resolving the kept one resolves it too. Nothing is
+   deleted, and it never closes a report as Won't fix on its own.
 
 ---
 

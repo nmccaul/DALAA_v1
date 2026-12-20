@@ -39,6 +39,13 @@ export function notesFor(notes: readonly ReleaseNote[], audiences: readonly Audi
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-20",
+    changes: [
+      "If your feedback asks for the same thing as someone else's, Help › Your feedback now says \"Tracked with a similar report\", and it's marked fixed when that one is.",
+      { for: "team", text: "Feedback reports that ask for the same thing can be combined (npm run feedback -- combine, or /condense-feedback): the report page links them, the open list counts them, and resolving one resolves both." },
+    ],
+  },
+  {
     date: "2026-12-16",
     changes: [
       "A Study Chat's Tone (under More options) is optional now: you can finish a chat without it, and the AI talks as its role and background suggest.",

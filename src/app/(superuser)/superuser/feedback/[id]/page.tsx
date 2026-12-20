@@ -82,6 +82,24 @@ export default async function FeedbackReportPage({ params, searchParams }: PageP
             <span className="font-mono text-sm" translate="no">{report.appCommit ?? "None (not a deployed build)"}</span>
           </Row>
           <Row label="Id"><span className="font-mono text-sm" translate="no">{report.id}</span></Row>
+          {report.combinedInto && (
+            <Row label="Combined into">
+              <Link href={`/superuser/feedback/${report.combinedInto}`} className="font-mono text-sm underline" translate="no">
+                {report.combinedInto.slice(0, 8)}
+              </Link>
+              <span className="block text-sm text-muted">It asks for the same thing; resolving that one resolves this one.</span>
+            </Row>
+          )}
+          {report.combinedHere.length > 0 && (
+            <Row label="Similar reports">
+              <span className="flex flex-wrap gap-x-3">
+                {report.combinedHere.map((c) => (
+                  <Link key={c} href={`/superuser/feedback/${c}`} className="font-mono text-sm underline" translate="no">{c.slice(0, 8)}</Link>
+                ))}
+              </span>
+              <span className="block text-sm text-muted">Combined into this one; resolving it resolves them too.</span>
+            </Row>
+          )}
         </dl>
 
         <LogList title={`Errors thrown — ${context.errors?.length ?? 0}`}>
