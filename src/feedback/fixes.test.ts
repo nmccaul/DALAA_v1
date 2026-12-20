@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
-import { claimReport, findReport, getFix, listLine, openReports, readOnly, recordFix, resolveFixed, setPriority } from "./fixes";
-import { getReport } from "./store";
+import { claimReport, combineReports, findReport, getFix, listLine, openReports, readOnly, recordFix, resolveFixed, setPriority } from "./fixes";
+import { getReport, resolveReport } from "./store";
+import { listMyReports, standing } from "./mine";
 
 let db: Db;
 let userId: string;
@@ -142,6 +143,52 @@ describe("claim, record and resolve", () => {
   it("shows no fix on a report the loop hasn't touched", async () => {
     const id = await report();
     expect((await getReport(db, admin, id))?.fix).toBeNull();
+  });
+});
+
+describe("combineReports", () => {
+  it("keeps one report for both: the other leaves the list, says so to its sender, and is resolved with it", async () => {
+    const keep = await report("idea", 60);
+    const other = await report("idea", 30, "Same idea, different words.");
+    expect(await combineReports(db, keep, other)).toEqual({ ok: true });
+
+    const rows = await openReports(db);
+    expect(rows.map((r) => r.id)).toEqual([keep]);
+    expect(rows[0].combined).toBe(1);
+    expect(listLine(rows[0])).toContain("[+1 similar]");
+    expect(await getReport(db, admin, keep)).toMatchObject({ combinedInto: null, combinedHere: [other] });
+    expect(await getReport(db, admin, other)).toMatchObject({ combinedInto: keep, combinedHere: [] });
+    const mine = await listMyReports(db, admin);
+    expect(standing(mine.find((r) => r.id === other)!).label).toBe("Tracked with a similar report");
+
+    expect(await resolveFixed(db, keep, "deadbee")).toEqual({ ok: true });
+    expect(await getReport(db, admin, other)).toMatchObject({ status: "resolved", fixedCommit: "deadbee", fix: { status: "fixed" } });
+  });
+
+  it("resolves combined reports with the admin's Mark resolved too", async () => {
+    const keep = await report();
+    const other = await report();
+    await combineReports(db, keep, other);
+    expect(await resolveReport(db, admin, keep, null)).toBe(true);
+    expect((await getReport(db, admin, other))?.status).toBe("resolved");
+  });
+
+  it("moves reports already combined into the other, so a chain is one step", async () => {
+    const [a, b, c] = [await report(), await report(), await report()];
+    await combineReports(db, b, c);
+    await combineReports(db, a, b);
+    expect((await getReport(db, admin, a))?.combinedHere.sort()).toEqual([b, c].sort());
+    expect((await getReport(db, admin, c))?.combinedInto).toBe(a);
+  });
+
+  it("refuses itself, a closed report, a missing one, and keeping one that's combined", async () => {
+    const [a, b, c] = [await report(), await report(), await report()];
+    expect(await combineReports(db, a, a)).toMatchObject({ ok: false });
+    expect(await combineReports(db, a, "00000000-0000-4000-8000-000000000000")).toMatchObject({ ok: false });
+    await combineReports(db, a, b);
+    expect(await combineReports(db, b, c)).toMatchObject({ ok: false });
+    await resolveFixed(db, c, "deadbee");
+    expect(await combineReports(db, a, c)).toMatchObject({ ok: false, problem: "Both reports must be open." });
   });
 });
 

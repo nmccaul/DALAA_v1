@@ -92,6 +92,11 @@ describe("standing", () => {
     expect(standing({ ...open, fixStatus: "wont_fix", fixAt: at, reporterFixedAt: at }).done).toBe("closed");
   });
 
+  it("says a combined report is tracked with a similar one until it's resolved", () => {
+    expect(standing({ ...open, combined: true })).toEqual({ label: "Tracked with a similar report", done: false, at: null });
+    expect(standing({ ...open, combined: true, status: "resolved", resolvedAt: at }).done).toBe("fixed");
+  });
+
   it("closes one that won't change, without crossing it off", () => {
     expect(standing({ ...open, fixStatus: "wont_fix", fixAt: at })).toEqual({ label: "Closed without a change", done: "closed", at });
     expect(standing({ ...open, fixStatus: "cant_reproduce", fixAt: at })).toMatchObject({ done: "closed" });

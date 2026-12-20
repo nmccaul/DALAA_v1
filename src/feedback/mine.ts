@@ -31,6 +31,8 @@ export type MyReport = {
   fixAt: Date | null;
   /** When the sender said "I think this is fixed" (feedback 2e7b873b); NULL: they haven't. */
   reporterFixedAt: Date | null;
+  /** Combined into a similar report that tracks it (fixes.ts `combineReports`). */
+  combined: boolean;
 };
 
 export type Standing = {
@@ -45,9 +47,15 @@ export type Standing = {
 /** What an open report says once its sender thinks it's fixed, until an admin resolves it. */
 export const REPORTER_FIXED = "Fixed? Waiting for an admin to confirm";
 
+/** What an open report says once it's combined into a similar one: it's fixed when that one is. */
+export const COMBINED = "Tracked with a similar report";
+
 /** Where one report stands, in the reporter's words. */
-export function standing(r: Pick<MyReport, "status" | "resolvedAt" | "fixStatus" | "fixAt"> & { reporterFixedAt?: Date | null }): Standing {
+export function standing(
+  r: Pick<MyReport, "status" | "resolvedAt" | "fixStatus" | "fixAt"> & { reporterFixedAt?: Date | null; combined?: boolean },
+): Standing {
   if (r.status === "resolved") return { label: "Fixed", done: "fixed", at: r.resolvedAt };
+  if (r.combined) return { label: COMBINED, done: false, at: null };
   const closed = r.fixStatus === "wont_fix" || r.fixStatus === "cant_reproduce";
   if (r.reporterFixedAt && !closed) return { label: REPORTER_FIXED, done: false, at: null };
   switch (r.fixStatus) {
@@ -71,7 +79,8 @@ export function listMyReports(db: Db, actor: Actor): Promise<MyReport[]> {
   const scope = feedbackSentBy(actor, "f");
   return db.query<MyReport>(
     `select f.id, f.kind, f.priority, f.note, u.display_name as reporter, f.url, f.created_at as "createdAt", f.status, f.resolved_at as "resolvedAt",
-            x.status as "fixStatus", x.updated_at as "fixAt", f.reporter_fixed_at as "reporterFixedAt"
+            x.status as "fixStatus", x.updated_at as "fixAt", f.reporter_fixed_at as "reporterFixedAt",
+            f.combined_into is not null as combined
        from feedback_reports f
        join users u on u.id = f.user_id
        left join feedback_fixes x on x.report_id = f.id
