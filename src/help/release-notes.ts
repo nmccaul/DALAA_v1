@@ -39,6 +39,12 @@ export function notesFor(notes: readonly ReleaseNote[], audiences: readonly Audi
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-23",
+    changes: [
+      "Opening DALAA from Canvas is faster: the Activities tab shows right away with your Canvas assignment groups as they were last time, and updates by itself if anything changed in Canvas.",
+    ],
+  },
+  {
     date: "2026-12-20",
     changes: [
       "If your feedback asks for the same thing as someone else's, Help › Your feedback now says \"Tracked with a similar report\", and it's marked fixed when that one is.",

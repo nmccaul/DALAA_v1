@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { assignActivity, assignRequestFrom, assignToCanvasOn } from "@/activities/assign";
+import { layoutAfterChange } from "@/activities/canvas-layout";
 import { requireActor } from "@/auth/current";
 import { clientFor } from "@/canvas/connection";
 import { db } from "@/db/client";
@@ -34,5 +35,6 @@ export async function assignAction(_prev: AssignState, form: FormData): Promise<
   if (!assigned.ok) {
     return { error: assigned.reason, connect: assigned.problem === "connect" || assigned.problem === "reconnect" };
   }
+  await layoutAfterChange(db(), actor, courseId);
   redirect(`/courses/${courseId}`);
 }

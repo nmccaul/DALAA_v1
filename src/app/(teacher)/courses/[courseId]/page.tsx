@@ -1,9 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { assignToCanvasOn } from "@/activities/assign";
-import { courseCanvasLayout, groupActivities, LAYOUT_PROBLEM, type ListGroup } from "@/activities/canvas-layout";
+import {
+  courseCanvasLayout,
+  groupActivities,
+  LAYOUT_PROBLEM,
+  savedCanvasLayout,
+  type CanvasLayout,
+  type LayoutProblem,
+  type ListGroup,
+} from "@/activities/canvas-layout";
+import type { Actor } from "@/db/scope";
 import { REMINDER_COOKIE, showsReminder } from "@/activities/draft-reminder";
 import { STAYS_IN_CANVAS } from "@/activities/move";
 import { courseTagging, type Tag } from "@/activities/tags";
@@ -27,6 +36,7 @@ import { describeActivity, screensFor, whatsMissing } from "@/tools/screens";
 import { archiveActivityAction, copyActivityAction, restoreActivityAction } from "./actions";
 import { DragHandle, DropGroup, MoveStatus } from "./drag-list";
 import { EditActivity } from "./edit-activity";
+import { CanvasLayoutCheck } from "./canvas-layout-check";
 import { AssignNow, MoveActivity } from "./move-activity";
 import { DraftReminder } from "./draft-reminder";
 import { PublishToggle } from "./publish-toggle";
@@ -113,8 +123,8 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
     );
   }
 
-  const canvas = await courseCanvasLayout(db(), actor, course.id);
-  const groups = groupActivities(activities, "layout" in canvas ? canvas.layout : null);
+  const canvas = await canvasLayoutNow(actor, course.id);
+  const groups = groupActivities(activities, canvas.layout);
   const facets = new Map(activities.map((a) => [a.id, facetsOf(a, tagging.on.get(a.id) ?? [])]));
   const filter: ListFilter = {
     sections: filterSections(activities, tagging.tags),
@@ -122,7 +132,7 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
     noun: "activities",
   };
   // Move to… needs Canvas's groups; without them there's nowhere to move.
-  const canvasGroups = "layout" in canvas ? canvas.layout.groups.map((g) => ({ id: String(g.id), name: g.name })) : [];
+  const canvasGroups = canvas.layout?.groups.map((g) => ({ id: String(g.id), name: g.name })) ?? [];
   // Just moved into a Canvas group without being assigned (Move to…): ask once.
   const assigning = groups
     .filter((g) => canvasGroupOf(g.key) !== null)
@@ -161,7 +171,12 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
         </p>
       )}
 
-      {"problem" in canvas &&
+      {canvas.check && (
+        <Suspense fallback={null}>
+          <CanvasLayoutCheck actor={actor} courseId={course.id} />
+        </Suspense>
+      )}
+      {canvas.problem &&
         (canvas.problem === "not-connected" ? (
           <p className="text-sm text-muted">
             <Link href={`/canvas/connect?next=${encodeURIComponent(base)}`} className="text-accent-text hover:underline">
@@ -208,6 +223,26 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
       <NoMatches texts={filter.rows.map((r) => r.text)} facets={filter.rows.map((r) => r.facets)} noun="activities" />
     </ListSearch>
   );
+}
+
+/**
+ * The Canvas layout to show now (D-061). Normally the one saved from Canvas
+ * last time, so the tab doesn't wait on Canvas; `check`: ask Canvas behind
+ * the page and refresh it if Canvas changed (CanvasLayoutCheck). View as
+ * (D-053) is read only, so it saves nothing: it asks Canvas first, as the tab
+ * always did.
+ */
+async function canvasLayoutNow(
+  actor: Actor,
+  courseId: string,
+): Promise<{ layout: CanvasLayout | null; problem: LayoutProblem | null; check: boolean }> {
+  if (actor.viewing) {
+    const live = await courseCanvasLayout(db(), actor, courseId);
+    return "layout" in live ? { layout: live.layout, problem: null, check: false } : { layout: null, problem: live.problem, check: false };
+  }
+  const saved = await savedCanvasLayout(db(), actor, courseId);
+  if ("problem" in saved) return { layout: null, problem: saved.problem, check: false };
+  return { layout: saved.layout, problem: null, check: !saved.fresh };
 }
 
 /** The Canvas group id behind a list group's key ("group-<id>"), or null for "In Canvas" and "Not in Canvas yet". */

@@ -6,7 +6,16 @@ import { createCourse, linkedCourse } from "@/test/course";
 import { testDb } from "@/test/db";
 import { PRACTICE_LINKED_ACTIVITY_ID, PRACTICE_RESOURCE_LINK_ID } from "@/test/fake-canvas/data";
 import { fakeCanvasClient } from "@/test/fake-canvas/server";
-import { assignmentFor, courseCanvasLayout, groupActivities, loadCanvasLayout, type CanvasLayout, type Placeable } from "./canvas-layout";
+import {
+  assignmentFor,
+  courseCanvasLayout,
+  groupActivities,
+  loadCanvasLayout,
+  refreshCanvasLayout,
+  savedCanvasLayout,
+  type CanvasLayout,
+  type Placeable,
+} from "./canvas-layout";
 
 const activity = (id: string, over: Partial<Placeable> = {}): Placeable => ({
   id,
@@ -183,5 +192,70 @@ describe("courseCanvasLayout", () => {
     const plain = await createCourse(db, prof, { creationKey: randomUUID(), code: "X", title: "X", term: "Winter 2027", students: [] });
     expect(await courseCanvasLayout(db, prof, plain.courseId)).toEqual({ problem: "not-linked" });
     expect(await courseCanvasLayout(db, prof, await linkedCourse(db, prof, 1102))).toEqual({ problem: "not-connected" });
+  });
+});
+
+describe("savedCanvasLayout and refreshCanvasLayout", () => {
+  async function connectedTeacher() {
+    const db = await testDb();
+    const [{ id: inst }] = await db.query<{ id: string }>("select id from institutions");
+    const [{ id }] = await db.query<{ id: string }>(
+      "insert into users (institution_id, external_id, display_name) values ($1, 'prof', 'prof') returning id",
+      [inst],
+    );
+    const prof: Actor = { userId: id, institutionId: inst, netId: "prof", displayName: "prof", isStaff: true, isAdmin: false };
+    const courseId = await linkedCourse(db, prof, 1102);
+    // Only whether a token is stored is read here; Canvas itself is `live`.
+    await db.query("insert into canvas_connections (user_id, mode, canvas_user_id, canvas_user_name, token_ciphertext, token_last4) values ($1, 'canvas', 1, 'x', 'sealed', '0000')", [id]);
+    return { db, prof, courseId };
+  }
+  const fromCanvas = (name: string): CanvasLayout => ({
+    groups: [{ id: 1, name, weight: null, assignments: [assignment(11)] }],
+    moduleOf: new Map([[11, "Week 1"]]),
+  });
+  const live = (layout: CanvasLayout) => async () => ({ layout });
+
+  it("has nothing saved at first, then shows what Canvas last gave, fresh", async () => {
+    const { db, prof, courseId } = await connectedTeacher();
+    expect(await savedCanvasLayout(db, prof, courseId)).toEqual({ layout: null, fresh: false });
+    expect(await refreshCanvasLayout(db, prof, courseId, live(fromCanvas("Chats")))).toMatchObject({ changed: true });
+    expect(await savedCanvasLayout(db, prof, courseId)).toEqual({ layout: fromCanvas("Chats"), fresh: true });
+  });
+
+  it("says changed only when Canvas's layout differs from the saved one", async () => {
+    const { db, prof, courseId } = await connectedTeacher();
+    await refreshCanvasLayout(db, prof, courseId, live(fromCanvas("Chats")));
+    expect(await refreshCanvasLayout(db, prof, courseId, live(fromCanvas("Chats")))).toMatchObject({ changed: false });
+    expect(await refreshCanvasLayout(db, prof, courseId, live(fromCanvas("Exams")))).toMatchObject({ changed: true });
+  });
+
+  it("isn't fresh once it's old", async () => {
+    const { db, prof, courseId } = await connectedTeacher();
+    await refreshCanvasLayout(db, prof, courseId, live(fromCanvas("Chats")));
+    await db.query("update canvas_layouts set fetched_at = now() - interval '1 minute'");
+    expect(await savedCanvasLayout(db, prof, courseId)).toEqual({ layout: fromCanvas("Chats"), fresh: false });
+  });
+
+  it("keeps the saved layout when Canvas can't answer, but asks again next time", async () => {
+    const { db, prof, courseId } = await connectedTeacher();
+    await refreshCanvasLayout(db, prof, courseId, live(fromCanvas("Chats")));
+    const down = async () => ({ problem: "unavailable" as const });
+    expect(await refreshCanvasLayout(db, prof, courseId, down)).toEqual({ problem: "unavailable" });
+    expect(await savedCanvasLayout(db, prof, courseId)).toEqual({ layout: fromCanvas("Chats"), fresh: false });
+  });
+
+  it("says why there's nothing to show without asking Canvas", async () => {
+    const { db, prof, courseId } = await connectedTeacher();
+    const plain = await createCourse(db, prof, { creationKey: randomUUID(), code: "X", title: "X", term: "Winter 2027", students: [] });
+    expect(await savedCanvasLayout(db, prof, plain.courseId)).toEqual({ problem: "not-linked" });
+    await db.query("delete from canvas_connections");
+    expect(await savedCanvasLayout(db, prof, courseId)).toEqual({ problem: "not-connected" });
+  });
+
+  it("keeps each teacher's saved layout their own", async () => {
+    const { db, prof, courseId } = await connectedTeacher();
+    await refreshCanvasLayout(db, prof, courseId, live(fromCanvas("Chats")));
+    const other: Actor = { ...prof, userId: randomUUID() };
+    expect(await savedCanvasLayout(db, other, courseId)).toEqual({ problem: "not-linked" });
   });
 });

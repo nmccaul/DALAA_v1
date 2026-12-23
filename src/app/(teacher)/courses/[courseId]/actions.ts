@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assignToCanvasOn } from "@/activities/assign";
+import { layoutAfterChange } from "@/activities/canvas-layout";
 import { copyActivity } from "@/activities/copy";
 import { editActivity } from "@/activities/edit";
 import { moveActivity } from "@/activities/move";
@@ -151,6 +152,7 @@ async function move(courseId: string, activityId: string, groupId: string | null
   const canvas = await clientFor(db(), actor).catch(() => null);
   const result = await moveActivity(db(), actor, canvas, activityId, groupId, before);
   if (!result.ok) return result.reason;
+  await layoutAfterChange(db(), actor, courseId);
   if (result.assignNow && assignToCanvasOn()) redirect(`/courses/${courseId}?assignnow=${activityId}#${activityAnchor(activityId)}`);
   revalidatePath(`/courses/${courseId}`);
 }
