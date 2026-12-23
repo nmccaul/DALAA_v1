@@ -101,6 +101,89 @@ export async function courseCanvasLayout(
   }
 }
 
+/**
+ * How long a saved layout is shown without asking Canvas again. That covers
+ * the re-render a refresh causes and a quick back-and-forth between tabs.
+ * It's short enough that something changed in Canvas shows on the next visit.
+ */
+export const LAYOUT_FRESH_MS = 15_000;
+
+/** A layout as canvas_layouts stores it: JSON has no Map. */
+type StoredLayout = { groups: CanvasLayout["groups"]; moduleOf: [number, string][] };
+
+const stored = (layout: CanvasLayout): StoredLayout => ({ groups: layout.groups, moduleOf: [...layout.moduleOf] });
+
+/** What the tab can show before Canvas answers. `layout` null: nothing saved yet. */
+export type SavedLayout =
+  | { problem: "not-linked" | "not-connected" }
+  | { layout: CanvasLayout | null; fresh: boolean };
+
+/**
+ * The layout Canvas last gave this teacher for this course, read from our
+ * database only, so the tab shows without waiting on Canvas (feedback,
+ * 2026-12-23: opening DALAA from Canvas took about 4 s on this). When it isn't
+ * fresh, refreshCanvasLayout asks Canvas after the page has shown.
+ */
+export async function savedCanvasLayout(db: Db, actor: Actor, courseId: string): Promise<SavedLayout> {
+  const [course, [row]] = await Promise.all([
+    taughtCourse(db, actor, courseId),
+    db.query<{ connected: boolean; layout: StoredLayout | null; fresh: boolean | null }>(
+      // Connected as clientFor counts it: a practice connection from before D-047 has no token.
+      `select exists (select 1 from canvas_connections
+                       where user_id = $1 and mode = 'canvas' and token_ciphertext is not null) as connected,
+              l.layout, l.fetched_at > now() - $3 * interval '1 millisecond' as fresh
+         from (select 1) one
+         left join canvas_layouts l on l.course_id = $2 and l.user_id = $1`,
+      [actor.userId, courseId, LAYOUT_FRESH_MS],
+    ),
+  ]);
+  if (!course?.canvas_course_id) return { problem: "not-linked" };
+  if (!row.connected) return { problem: "not-connected" };
+  if (!row.layout) return { layout: null, fresh: false };
+  return { layout: { groups: row.layout.groups, moduleOf: new Map(row.layout.moduleOf) }, fresh: row.fresh === true };
+}
+
+/**
+ * Asks Canvas for the layout and saves it. `changed`: it differs from what was
+ * saved, so a page showing the saved one should refresh. When Canvas can't
+ * answer, what's saved stays but counts as old, so the next visit asks again.
+ * Never while viewing as someone (D-053): that's read only.
+ */
+export async function refreshCanvasLayout(
+  db: Db,
+  actor: Actor,
+  courseId: string,
+  live: typeof courseCanvasLayout = courseCanvasLayout,
+): Promise<{ layout: CanvasLayout; changed: boolean } | { problem: LayoutProblem }> {
+  const result = await live(db, actor, courseId);
+  if ("problem" in result) {
+    await db.query("update canvas_layouts set fetched_at = '-infinity' where course_id = $1 and user_id = $2", [
+      courseId,
+      actor.userId,
+    ]);
+    return result;
+  }
+  const json = JSON.stringify(stored(result.layout));
+  // Every part of one statement sees the table as it was before it, so `prior` is the old layout.
+  const [row] = await db.query<{ changed: boolean }>(
+    `with prior as (select layout from canvas_layouts where course_id = $1 and user_id = $2)
+     insert into canvas_layouts (course_id, user_id, layout, fetched_at) values ($1, $2, $3::text::jsonb, now())
+     on conflict (course_id, user_id) do update set layout = excluded.layout, fetched_at = excluded.fetched_at
+     returning (select layout from prior) is distinct from $3::text::jsonb as changed`,
+    [courseId, actor.userId, json],
+  );
+  return { layout: result.layout, changed: row.changed };
+}
+
+/**
+ * After Move to…, a drag or Assign changed Canvas: saves the layout as it is
+ * now, so the tab shows the activity where it went (the tab waited on Canvas
+ * here before, so this adds no wait). A failure here never fails the change.
+ */
+export async function layoutAfterChange(db: Db, actor: Actor, courseId: string): Promise<void> {
+  await refreshCanvasLayout(db, actor, courseId).catch(() => {});
+}
+
 /** What placing an activity reads. */
 export type Placeable = {
   id: string;
