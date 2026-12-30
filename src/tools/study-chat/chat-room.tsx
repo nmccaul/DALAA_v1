@@ -6,9 +6,10 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { inlinePieces } from "@/components/inline-format";
 import { Button } from "@/components/ui";
 import { DictationButton } from "./dictation";
+import { refusePaste } from "./no-paste";
 import type { Exchange } from "./prompt";
 import { finishChatAction } from "./student-actions";
-import { ENDED, REPLY_FAILED } from "./student-messages";
+import { ENDED, pasteRefused, REPLY_FAILED } from "./student-messages";
 import { MAX_MESSAGE_LENGTH, type StudentChatView, type StudentProgress } from "./student-view";
 import { readTurnEvents, SILENCE_LIMIT_MS } from "./turn-stream";
 
@@ -50,6 +51,7 @@ export function ChatRoom({
   const [now, setNow] = useState(() => Date.now());
   const [confirming, setConfirming] = useState(false);
   const [dictating, setDictating] = useState(false);
+  const [pasteBlocked, setPasteBlocked] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
   const [finishing, startFinish] = useTransition();
   const end = useRef<HTMLDivElement>(null);
@@ -264,7 +266,12 @@ export function ChatRoom({
                 ref={box}
                 id="chat-message"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  setPasteBlocked(false);
+                }}
+                onPaste={(e) => refusePaste(e, () => setPasteBlocked(true))}
+                onDrop={(e) => refusePaste(e, () => setPasteBlocked(true))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
@@ -282,7 +289,10 @@ export function ChatRoom({
                     <DictationButton
                       activityId={activityId}
                       disabled={pending !== null}
-                      onText={(text) => setDraft((d) => (d.trim() === "" ? text : `${d.trimEnd()} ${text}`).slice(0, MAX_MESSAGE_LENGTH))}
+                      onText={(text) => {
+                        setDraft((d) => (d.trim() === "" ? text : `${d.trimEnd()} ${text}`).slice(0, MAX_MESSAGE_LENGTH));
+                        setPasteBlocked(false);
+                      }}
                       onBusy={setDictating}
                     />
                   )}
@@ -298,6 +308,9 @@ export function ChatRoom({
                 </button>
               </div>
             </div>
+            <p role="status" className="px-2 text-sm text-text empty:hidden">
+              {pasteBlocked ? pasteRefused(canSpeak) : ""}
+            </p>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 text-sm text-muted">
               <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line</span>
               <span className="flex flex-wrap items-center gap-2">

@@ -24,3 +24,7 @@ export const ADD_WORK_FIRST = "Add your work before you start the chat.";
 
 export const dailyLimitReached = (limit: number) =>
   `You've sent ${limit} messages in this course in the last 24 hours, the most your teacher allows. You can send more tomorrow.`;
+
+/** Why a paste into the chat box did nothing (D-063). Dictation still works, so it's offered when the teacher allows speaking. */
+export const pasteRefused = (canSpeak: boolean) =>
+  `Pasting is turned off in this chat. Type your answer in your own words${canSpeak ? ", or press the microphone and say it" : ""}.`;

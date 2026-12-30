@@ -64,6 +64,7 @@ Still-open questions are in *Open*, after the list.
 | D-060 | The dala logo and name on the public site, with LearnWise-style menus; the app follows later | current |
 | D-061 | The Activities tab becomes one list grouped like Canvas Assignments, with publish, edit, tags, a filter, Archive and Trash | current |
 | D-062 | The Materials tab becomes a table like the new Canvas Files page, with folders, "who sees it", tags and a filter | current |
+| D-063 | Students can't paste into the Study Chat box | current |
 
 ---
 
@@ -1137,3 +1138,20 @@ rubric, which now scales) and D-058 (soft delete).
   yet"; it doesn't list activities one by one.
 - **Trash works as for activities** (D-061), and D-041's rule stays: a
   material that a published activity uses can't be trashed.
+
+### D-063 · Students can't paste into the Study Chat box
+*2026-12-30, Nathan: "it should just not allow pasting for now", with no setting.*
+- **The student's message box refuses pasted and dropped text** and says
+  why. A message is typed, or dictated when the teacher allows speaking.
+- **Dictation still works:** the microphone sets the message directly, and a
+  device's own dictation types rather than pastes.
+- **No teacher setting for now.** It's on in every chat.
+- **Only the chat box.** A student pasting their own paper or code before a
+  chat that asks for it (the activity's "students add their own work" option)
+  still works.
+- **It stops copy-and-paste, not every shortcut:** a student can still retype
+  what another AI wrote. Nathan isn't worried about that yet. Nothing claims
+  Study Chat stops cheating.
+- **Accessibility:** a tool that enters text by pasting (some voice-control
+  and text-expander apps) is refused too. Revisit with the WCAG review
+  (ROADMAP, Next for BYU).
