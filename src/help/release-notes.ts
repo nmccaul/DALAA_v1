@@ -39,6 +39,12 @@ export function notesFor(notes: readonly ReleaseNote[], audiences: readonly Audi
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-30",
+    changes: [
+      "Students can't paste into a Study Chat any more: each message has to be typed, or spoken if you allow the microphone. If they try, the chat tells them why. Pasting their own work before a chat that asks for it still works.",
+    ],
+  },
+  {
     date: "2026-12-23",
     changes: [
       "Opening DALAA from Canvas is faster: the Activities tab shows right away with your Canvas assignment groups as they were last time, and updates by itself if anything changed in Canvas.",
